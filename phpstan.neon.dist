@@ -14,4 +14,6 @@ parameters:
 		# WooCommerce is a runtime requirement; we don't ship its stubs (no new dependency).
 		-
 			identifier: class.notFound
-			path: src/Form/Guard.php
+			paths:
+				- src/Form/Guard.php
+				- src/Form/Handler.php
