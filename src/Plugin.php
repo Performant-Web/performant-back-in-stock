@@ -28,6 +28,9 @@ final class Plugin {
 		}
 		self::$booted = true;
 
+		// After Action Scheduler's own init (priority 1), so the expiry job can be scheduled.
+		add_action( 'init', array( Lifecycle::class, 'maybe_upgrade' ), 20 );
+
 		// The action fires only when WooCommerce is active, at its init, which comes after plugins_loaded.
 		add_action( 'before_woocommerce_init', array( self::class, 'declare_woocommerce_compatibility' ) );
 

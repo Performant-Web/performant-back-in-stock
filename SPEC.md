@@ -307,7 +307,7 @@ Edge cases to test: an email with a plus sign, an internationalised address, a v
 - **Activate:** creates and verifies the table, sets `perfbis_db_version`, the default settings and the site key (only where missing), schedules `perfbis_expire`. Sending stays off on a first install. No notice, no redirect.
 - **Upgrade:** versioned, idempotent migrations on `perfbis_db_version` (CORE C12); v0.1 is the first version.
 - **Deactivate:** unschedules our actions and shows no form; rows stay and wait. On reactivation the expiry job removes rows older than 12 months.
-- **Uninstall:** deletes the table (so every address goes), every option and transient, the scheduled actions and the event log. With "Keep data" ticked the table, settings and the site key stay and the screen says so beside the box.
+- **Uninstall:** deletes the table (so every address goes), every option and transient, the scheduled actions and the event log. With "Keep data" ticked the table, settings and the site key stay (with what reads the kept rows: the consent history, the schema version, the event log, the Keep data choice and the email's settings; provisional, #6) and the screen says so beside the box; the run state, the hourly transient and the scheduled actions go either way.
 - **Multisite:** as §11.
 
 ## 15. Open questions

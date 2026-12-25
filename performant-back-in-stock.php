@@ -38,4 +38,7 @@ if ( ! Performant\BackInStock\Requirements::are_met( PHP_VERSION, get_bloginfo( 
 require_once __DIR__ . '/src/Autoloader.php';
 Performant\BackInStock\Autoloader::register( __DIR__ . '/src' );
 
+register_activation_hook( __FILE__, array( Performant\BackInStock\Lifecycle::class, 'activate' ) );
+register_deactivation_hook( __FILE__, array( Performant\BackInStock\Lifecycle::class, 'deactivate' ) );
+
 add_action( 'plugins_loaded', array( Performant\BackInStock\Plugin::class, 'boot' ) );
