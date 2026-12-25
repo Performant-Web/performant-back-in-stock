@@ -17,3 +17,4 @@ Performant Back in Stock is in development and not yet released.
 
 = 0.1.0 =
 * In development.
+* Activation creates the signups table, the default settings (sending off) and the site key, and schedules a daily expiry job; deactivation unschedules it; uninstall deletes the table, every option and the scheduled actions on every site, unless Keep data is set.
