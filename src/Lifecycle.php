@@ -127,23 +127,9 @@ KEY consent_at (consent_at)
 	 * Add the options that must exist, where missing. add_option() never overwrites a value.
 	 */
 	public static function add_options(): void {
-		add_option( 'perfbis_settings', self::default_settings(), '', true );
+		add_option( 'perfbis_settings', Settings::defaults(), '', true );
 		add_option( 'perfbis_secret', wp_generate_password( 64, true, true ), '', false );
 		add_option( 'perfbis_keep_data', '0', '', false );
-	}
-
-	/**
-	 * Default settings (SPEC §9 Data, F1). Sending stays off on a first install.
-	 *
-	 * @return array{sending: bool, consent_line: string, button_label: string, consent_version: int}
-	 */
-	public static function default_settings(): array {
-		return array(
-			'sending'         => false,
-			'consent_line'    => __( 'Use my email once, to tell me when this is back in stock. It is deleted after that.', 'performant-back-in-stock' ),
-			'button_label'    => __( 'Notify me', 'performant-back-in-stock' ),
-			'consent_version' => 1,
-		);
 	}
 
 	/**
