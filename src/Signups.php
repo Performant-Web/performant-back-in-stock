@@ -280,4 +280,45 @@ final class Signups {
 		);
 		return $at ? (int) strtotime( $at . ' UTC' ) : null;
 	}
+
+	/**
+	 * One page of an address's rows, oldest first, for the privacy exporter (SPEC F7).
+	 *
+	 * @param string $email_key Result of email_key().
+	 * @param int    $limit     Rows per page.
+	 * @param int    $offset    Rows to skip.
+	 * @return array<int, array{product_id: string, email: string, consent_at: string, consent_version: string}>
+	 */
+	public static function for_address( string $email_key, int $limit, int $offset ): array {
+		global $wpdb;
+		$suppressed = $wpdb->suppress_errors( true );
+		$rows       = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- our own table, a live read.
+			$wpdb->prepare(
+				'SELECT product_id, email, consent_at, consent_version FROM %i WHERE email_key = %s ORDER BY id LIMIT %d OFFSET %d',
+				self::table(),
+				$email_key,
+				$limit,
+				$offset
+			),
+			ARRAY_A
+		);
+		$wpdb->suppress_errors( $suppressed );
+		return is_array( $rows ) ? $rows : array();
+	}
+
+	/**
+	 * Delete every row of an address, in one query, whatever its state (SPEC F7).
+	 *
+	 * @param string $email_key Result of email_key().
+	 * @return int Rows deleted.
+	 */
+	public static function delete_for_address( string $email_key ): int {
+		global $wpdb;
+		$suppressed = $wpdb->suppress_errors( true );
+		$deleted    = $wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- our own table.
+			$wpdb->prepare( 'DELETE FROM %i WHERE email_key = %s', self::table(), $email_key )
+		);
+		$wpdb->suppress_errors( $suppressed );
+		return is_int( $deleted ) ? $deleted : 0;
+	}
 }
