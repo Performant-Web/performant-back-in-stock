@@ -38,6 +38,9 @@ export default defineConfig( {
 	workers: 1,
 	retries: process.env.CI ? 1 : 0,
 	timeout: 100_000,
+	// Baselines sit beside the spec's folder, tests/e2e/<spec>-snapshots/ (visual-baselines.mjs accepts only that
+	// place), not in a subfolder such as org/.
+	snapshotPathTemplate: '{testDir}/{testFileName}-snapshots/{arg}{-projectName}{-snapshotSuffix}{ext}',
 	globalSetup: './tests/e2e/global-setup.ts',
 	// Screenshot baselines are made in the dev image and compared only there. The
 	// factory's wp-stack has another browser and other fonts, so they can never match.
