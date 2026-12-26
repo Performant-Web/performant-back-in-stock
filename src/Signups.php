@@ -103,4 +103,27 @@ final class Signups {
 			'address' => (int) $row['address_rows'],
 		);
 	}
+
+	/**
+	 * Make a product's waiting rows due, in one query. Rows already due or sending are left alone.
+	 *
+	 * @param int $product_id Product or variation ID (the column's value).
+	 * @return int Rows changed.
+	 */
+	public static function make_due( int $product_id ): int {
+		global $wpdb;
+		$suppressed = $wpdb->suppress_errors( true );
+		$changed    = $wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- our own table.
+			$wpdb->prepare(
+				'UPDATE %i SET state = %s, next_try_at = %s WHERE product_id = %d AND state = %s',
+				self::table(),
+				'due',
+				current_time( 'mysql', true ),
+				$product_id,
+				'waiting'
+			)
+		);
+		$wpdb->suppress_errors( $suppressed );
+		return is_int( $changed ) ? $changed : 0;
+	}
 }

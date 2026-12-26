@@ -116,4 +116,18 @@ class SignupsTest extends LifecycleTestCase {
 			Signups::guard_counts( 5, Signups::email_key( 'a@example.com' ) )
 		);
 	}
+
+	public function test_make_due_is_one_query_and_counts_changes() {
+		global $wpdb;
+		Signups::add( 7, 7, 'a@example.com', 1 );
+		Signups::add( 7, 7, 'b@example.com', 1 );
+		Signups::add( 8, 8, 'a@example.com', 1 );
+		$before = $wpdb->num_queries;
+		$this->assertSame( 2, Signups::make_due( 7 ) );
+		$this->assertSame( 1, $wpdb->num_queries - $before );
+		$this->assertSame( 0, Signups::make_due( 7 ) );
+		$states = wp_list_pluck( $this->rows(), 'state', 'product_id' );
+		$this->assertSame( 'due', $states['7'] );
+		$this->assertSame( 'waiting', $states['8'] );
+	}
 }
