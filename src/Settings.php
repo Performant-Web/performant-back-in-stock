@@ -130,7 +130,8 @@ final class Settings {
 		}
 
 		$settings['consent_line'] = $line;
-		$settings['button_label'] = $label;
+		// The default is stored as '' so it is translated on read; only a label the owner typed is kept as typed.
+		$settings['button_label'] = self::defaults()['button_label'] === $label ? '' : $label;
 		if ( array_key_exists( 'sending', $input ) ) {
 			$settings['sending'] = (bool) $input['sending'];
 		}

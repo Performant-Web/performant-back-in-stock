@@ -115,3 +115,19 @@ export function securityProbe( action: 'on' | 'off' ): void {
 			: 'rm -f wp-content/mu-plugins/perfbis-security-probe.php'
 	);
 }
+
+/**
+ * Switch the site's language (a locale such as de_DE, or en_US); returns the previous one. The locale is a
+ * constant of the spec, never test input. Written to the options table: update_option() refuses a
+ * language whose .mo file isn't installed, and a test translation is a .l10n.php file only.
+ */
+export function siteLanguage( locale: string ): string {
+	if ( ! /^[a-z]{2,3}(_[A-Z]{2})?$/.test( locale ) ) {
+		throw new Error( `Not a locale: ${ locale }` );
+	}
+	const previous = testsCli( 'wp option get WPLANG 2>/dev/null || true' ).trim();
+	testsCli(
+		`wp eval 'global $wpdb; $wpdb->query( $wpdb->prepare( "INSERT INTO $wpdb->options ( option_name, option_value, autoload ) VALUES ( %s, %s, %s ) ON DUPLICATE KEY UPDATE option_value = VALUES( option_value )", "WPLANG", "${ locale }", "yes" ) ); wp_cache_delete( "alloptions", "options" ); wp_cache_delete( "notoptions", "options" );'`
+	);
+	return previous;
+}
