@@ -42,10 +42,18 @@ final class Renderer {
 	private static bool $variation_form = false;
 
 	/**
+	 * Whether the form, or its message, was already drawn on this page (classic hook and block filter both run).
+	 *
+	 * @var bool
+	 */
+	private static bool $drawn = false;
+
+	/**
 	 * Hook the form right after WooCommerce's add-to-cart block (priority 30), which prints the stock line.
 	 */
 	public static function register(): void {
 		add_action( 'woocommerce_single_product_summary', array( self::class, 'render' ), 31 );
+		add_filter( 'render_block_woocommerce/add-to-cart-form', array( self::class, 'block' ), 10 );
 		add_filter( 'woocommerce_available_variation', array( self::class, 'variation' ), 10, 3 );
 	}
 
@@ -54,10 +62,43 @@ final class Renderer {
 	 */
 	public static function render(): void {
 		global $product;
-		if ( ! $product instanceof WC_Product ) {
+		if ( $product instanceof WC_Product ) {
+			self::draw( $product );
+		}
+	}
+
+	/**
+	 * Append the form to WooCommerce's add-to-cart-form block in the single-product block template (SPEC §15 question 2).
+	 * The block's own variation data already carries the variations' forms (see variation()).
+	 *
+	 * @param mixed $content The block's HTML.
+	 * @return mixed
+	 */
+	public static function block( $content ) {
+		if ( ! is_string( $content ) ) {
+			return $content;
+		}
+		global $product;
+		$current = $product instanceof WC_Product || ! function_exists( 'wc_get_product' ) ? $product : wc_get_product( get_the_ID() );
+		if ( ! $current instanceof WC_Product ) {
+			return $content;
+		}
+		ob_start();
+		self::draw( $current );
+		return $content . ob_get_clean();
+	}
+
+	/**
+	 * Print the form, the message, or nothing, once per page.
+	 *
+	 * @param WC_Product $product The page's product.
+	 */
+	private static function draw( WC_Product $product ): void {
+		if ( self::$drawn ) {
 			return;
 		}
-		$message = Handler::message( self::code() );
+		$message     = Handler::message( self::code() );
+		self::$drawn = true;
 		if ( $product->is_type( 'variable' ) ) {
 			// The variations' forms came with the add-to-cart block (priority 30), so the flag is set by now.
 			if ( self::$variation_form || '' !== $message ) {
@@ -75,6 +116,7 @@ final class Renderer {
 		$offered  = $offered instanceof WC_Product && $offered->is_type( 'simple' ) ? $offered : null;
 		$has_form = null !== $offered;
 		if ( ! $has_form && '' === $message ) {
+			self::$drawn = false;
 			return;
 		}
 
@@ -220,5 +262,6 @@ final class Renderer {
 	public static function reset(): void {
 		self::$css_printed    = false;
 		self::$variation_form = false;
+		self::$drawn          = false;
 	}
 }
