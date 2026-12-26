@@ -59,3 +59,18 @@ export function deleteRows( id: number ): void {
 	const table = testsCli( `wp eval 'echo \\Performant\\BackInStock\\Signups::table();'` ).trim();
 	testsCli( `wp db query "DELETE FROM ${ table } WHERE product_id = ${ Number( id ) }"` );
 }
+
+/** A published variable product with one variation per stock status given; returns its permalink and IDs. */
+export function variableProduct( name: string, statuses: Record< string, 'instock' | 'outofstock' > ): { id: number; link: string; variations: number[] } {
+	const safe = name.replace( /[^A-Za-z0-9 ]/g, '' );
+	const sizes = Object.keys( statuses ).map( ( s ) => s.replace( /[^a-z]/g, '' ) );
+	const stock = Object.values( statuses ).map( ( s ) => ( s === 'instock' ? 'instock' : 'outofstock' ) );
+	const json = testsCli(
+		`wp eval '$sizes = array( ${ sizes.map( ( x ) => `"${ x }"` ).join( ', ' ) } ); $stock = array( ${ stock.map( ( x ) => `"${ x }"` ).join( ', ' ) } );` +
+			` $a = new WC_Product_Attribute(); $a->set_name( "Size" ); $a->set_options( $sizes ); $a->set_visible( true ); $a->set_variation( true );` +
+			` $p = new WC_Product_Variable(); $p->set_name( "${ safe }" ); $p->set_status( "publish" ); $p->set_attributes( array( $a ) ); $p->save(); $ids = array();` +
+			` foreach ( $sizes as $i => $s ) { $v = new WC_Product_Variation(); $v->set_parent_id( $p->get_id() ); $v->set_attributes( array( "size" => $s ) ); $v->set_status( "publish" ); $v->set_regular_price( "5" ); $v->set_manage_stock( false ); $v->set_stock_status( $stock[ $i ] ); $v->save(); $ids[] = $v->get_id(); }` +
+			` WC_Product_Variable::sync( $p->get_id() ); echo wp_json_encode( array( "id" => $p->get_id(), "link" => get_permalink( $p->get_id() ), "variations" => $ids ) );'`
+	);
+	return JSON.parse( json.trim().split( '\n' ).pop() ?? '{}' );
+}
