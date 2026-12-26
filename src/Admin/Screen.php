@@ -10,6 +10,7 @@ namespace Performant\BackInStock\Admin;
 use Performant\BackInStock\Jobs\Log;
 use Performant\BackInStock\Settings;
 use Performant\BackInStock\Signups;
+use Performant\BackInStock\Status;
 use Performant\BackInStock\StockWatcher;
 use WP_Error;
 
@@ -75,6 +76,8 @@ final class Screen {
 			$settings['consent_line'] = $notice['form']['consent_line'];
 			$settings['button_label'] = $notice['form']['button_label'];
 		}
+		$counts   = Status::counts();
+		$status   = Status::header( $counts );
 		$products = Products::view( self::page_number(), self::PER_PAGE );
 		$results  = Log::recent( 20 );
 		$ids      = array_filter( array_map( 'intval', array_column( $results, 'product_id' ) ) );
