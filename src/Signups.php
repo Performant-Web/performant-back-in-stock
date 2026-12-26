@@ -307,6 +307,30 @@ final class Signups {
 	}
 
 	/**
+	 * Delete up to $limit rows consented before the cutoff, oldest first (SPEC F5, §6 3). A row being
+	 * sent is left alone: SendJob owns it and holds it for at most 10 minutes.
+	 *
+	 * @param string $utc_cutoff Mysql time, UTC.
+	 * @param int    $limit      Most rows to delete in this query.
+	 * @return int Rows deleted.
+	 */
+	public static function delete_older_than( string $utc_cutoff, int $limit ): int {
+		global $wpdb;
+		$suppressed = $wpdb->suppress_errors( true );
+		$deleted    = $wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- our own table.
+			$wpdb->prepare(
+				'DELETE FROM %i WHERE consent_at < %s AND state <> %s ORDER BY consent_at LIMIT %d',
+				self::table(),
+				$utc_cutoff,
+				'sending',
+				$limit
+			)
+		);
+		$wpdb->suppress_errors( $suppressed );
+		return is_int( $deleted ) ? $deleted : 0;
+	}
+
+	/**
 	 * Delete every row of an address, in one query, whatever its state (SPEC F7).
 	 *
 	 * @param string $email_key Result of email_key().
