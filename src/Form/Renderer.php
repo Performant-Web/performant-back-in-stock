@@ -112,8 +112,8 @@ final class Renderer {
 			}
 			return;
 		}
-		$offered  = $product->is_type( 'simple' ) ? Guard::offerable( $product->get_id() ) : null;
-		$offered  = $offered instanceof WC_Product && $offered->is_type( 'simple' ) ? $offered : null;
+		$listed   = ! $product->is_type( 'variation' ) && in_array( $product->get_type(), Guard::types(), true );
+		$offered  = $listed ? Guard::offerable( $product->get_id() ) : null;
 		$has_form = null !== $offered;
 		if ( ! $has_form && '' === $message ) {
 			self::$drawn = false;

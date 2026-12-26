@@ -14,6 +14,8 @@ use WC_Product_Variable;
 use WC_Product_Variation;
 use WC_Product_Grouped;
 
+require_once __DIR__ . '/LabType.php';
+
 /**
  * Covers the guard's checks.
  */
@@ -71,6 +73,31 @@ class GuardTest extends LifecycleTestCase {
 		$this->assertNotNull( Guard::offerable( $this->simple()->get_id() ) );
 		$variation = $this->variation();
 		$this->assertSame( $variation->get_id(), Guard::offerable( $variation->get_id() )->get_id() );
+	}
+
+	public function test_types() {
+		$default = array( 'simple', 'variation' );
+		$this->assertSame( $default, Guard::types() );
+		foreach ( array( 'x', array(), array( 0, '' ) ) as $bad ) {
+			$filter = fn() => $bad;
+			add_filter( 'perfbis_product_types', $filter );
+			$this->assertSame( $default, Guard::types() );
+			remove_filter( 'perfbis_product_types', $filter );
+		}
+		$add = fn( $types ) => array_merge( $types, array( ' perfbis_lab_type ', 'perfbis_lab_type', 'variable', 'grouped', 'external' ) );
+		add_filter( 'perfbis_product_types', $add );
+		$this->assertSame( array( 'simple', 'variation', 'perfbis_lab_type' ), Guard::types() );
+		remove_filter( 'perfbis_product_types', $add );
+	}
+
+	public function test_lab_type_offerable_only_when_listed() {
+		LabType::register();
+		$id = LabType::make()->get_id();
+		$this->assertNull( Guard::offerable( $id ) );
+		$add = fn( $types ) => array_merge( $types, array( LabType::TYPE ) );
+		add_filter( 'perfbis_product_types', $add );
+		$this->assertNotNull( Guard::offerable( $id ) );
+		remove_filter( 'perfbis_product_types', $add );
 	}
 
 	public function test_not_offerable() {

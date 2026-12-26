@@ -17,6 +17,8 @@ use WC_Product_Variable;
 use WC_Product_Variation;
 use WP_UnitTestCase;
 
+require_once __DIR__ . '/LabType.php';
+
 /**
  * Covers what the product summary prints.
  */
@@ -346,5 +348,39 @@ class RendererTest extends WP_UnitTestCase {
 		do_action( 'woocommerce_single_product_summary' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- WooCommerce's hook.
 		$html = ob_get_clean() . $this->block( $product );
 		$this->assertSame( 1, substr_count( $html, 'class="perfbis-form"' ) );
+	}
+
+	public function test_listed_type_gets_the_form_once() {
+		LabType::register();
+		$product = LabType::make();
+		$this->assertStringNotContainsString( 'perfbis', $this->summary( $product ) );
+		$this->assertStringNotContainsString( 'perfbis', $this->block( $product ) );
+
+		$add  = fn( $types ) => array_merge( $types, array( LabType::TYPE ) );
+		add_filter( 'perfbis_product_types', $add );
+		$html = $this->summary( $product );
+		$this->assertSame( 1, substr_count( $html, 'class="perfbis-form"' ) );
+		$this->assertStringContainsString( 'value="' . $product->get_id() . '"', $html );
+		Renderer::reset();
+		$this->assertSame( 1, substr_count( $this->block( $product ), 'class="perfbis-form"' ) );
+		remove_filter( 'perfbis_product_types', $add );
+	}
+
+	public function test_in_stock_listed_type_prints_nothing_and_runs_no_query() {
+		LabType::register();
+		$product = LabType::make( 'instock' );
+		global $wpdb;
+		$this->summary( $product ); // Warm WooCommerce's own caches.
+		$before = $wpdb->num_queries;
+		$this->summary( $product );
+		$unlisted = $wpdb->num_queries - $before;
+
+		$add    = fn( $types ) => array_merge( $types, array( LabType::TYPE ) );
+		add_filter( 'perfbis_product_types', $add );
+		$before = $wpdb->num_queries;
+		$html   = $this->summary( $product );
+		$this->assertStringNotContainsString( 'perfbis', $html );
+		$this->assertSame( $unlisted, $wpdb->num_queries - $before, 'No query of ours.' );
+		remove_filter( 'perfbis_product_types', $add );
 	}
 }
