@@ -25,11 +25,12 @@ final class Settings {
 	/**
 	 * Default settings (SPEC F1). Sending stays off on a first install.
 	 *
-	 * @return array{sending: bool, consent_line: string, button_label: string, consent_version: int}
+	 * @return array{sending: bool, fair_sending: bool, consent_line: string, button_label: string, consent_version: int}
 	 */
 	public static function defaults(): array {
 		return array(
 			'sending'         => false,
+			'fair_sending'    => false,
 			'consent_line'    => __( 'Use my email once, to tell me when this is back in stock. It is deleted after that.', 'performant-back-in-stock' ),
 			'button_label'    => __( 'Notify me', 'performant-back-in-stock' ),
 			'consent_version' => 1,
@@ -40,7 +41,7 @@ final class Settings {
 	 * Stored values over the defaults. A missing or broken option reads as the defaults.
 	 * The option is autoloaded, so this costs no query.
 	 *
-	 * @return array{sending: bool, consent_line: string, button_label: string, consent_version: int}
+	 * @return array{sending: bool, fair_sending: bool, consent_line: string, button_label: string, consent_version: int}
 	 */
 	public static function get(): array {
 		$defaults = self::defaults();
@@ -51,6 +52,7 @@ final class Settings {
 		$settings = array_merge( $defaults, array_intersect_key( $stored, $defaults ) );
 
 		$settings['sending']         = (bool) $settings['sending'];
+		$settings['fair_sending']    = (bool) $settings['fair_sending'];
 		$settings['consent_line']    = is_string( $settings['consent_line'] ) && '' !== $settings['consent_line'] ? $settings['consent_line'] : $defaults['consent_line'];
 		$settings['button_label']    = is_string( $settings['button_label'] ) && '' !== $settings['button_label'] ? $settings['button_label'] : $defaults['button_label'];
 		$settings['consent_version'] = max( 1, (int) $settings['consent_version'] );
@@ -62,6 +64,13 @@ final class Settings {
 	 */
 	public static function sending_on(): bool {
 		return self::get()['sending'];
+	}
+
+	/**
+	 * Whether fair sending is on: a return makes due only as many rows as units in stock (SPEC F12).
+	 */
+	public static function fair_sending(): bool {
+		return self::get()['fair_sending'];
 	}
 
 	/**
@@ -113,7 +122,7 @@ final class Settings {
 	/**
 	 * Validate and save. Keys left out of $input stay as they are. Nothing is saved on an error.
 	 *
-	 * @param array<string, mixed> $input Keys: sending, consent_line, button_label, keep_data.
+	 * @param array<string, mixed> $input Keys: sending, fair_sending, consent_line, button_label, keep_data.
 	 * @return true|WP_Error
 	 */
 	public static function save( array $input ) {
@@ -134,6 +143,9 @@ final class Settings {
 		$settings['button_label'] = self::defaults()['button_label'] === $label ? '' : $label;
 		if ( array_key_exists( 'sending', $input ) ) {
 			$settings['sending'] = (bool) $input['sending'];
+		}
+		if ( array_key_exists( 'fair_sending', $input ) ) {
+			$settings['fair_sending'] = (bool) $input['fair_sending'];
 		}
 		if ( $line !== $current['consent_line'] ) {
 			self::remember( $current );
@@ -176,7 +188,7 @@ final class Settings {
 	/**
 	 * Add the line being replaced to the history, keeping the newest entries by version.
 	 *
-	 * @param array{sending: bool, consent_line: string, button_label: string, consent_version: int} $replaced The settings before this save.
+	 * @param array{sending: bool, fair_sending: bool, consent_line: string, button_label: string, consent_version: int} $replaced The settings before this save.
 	 */
 	private static function remember( array $replaced ): void {
 		$history   = self::history();

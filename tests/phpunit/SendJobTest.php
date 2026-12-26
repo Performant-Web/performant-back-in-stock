@@ -218,4 +218,36 @@ class SendJobTest extends LifecycleTestCase {
 		$this->assertCount( 1, $queries );
 		$this->assertStringStartsWith( 'SELECT', $queries[0] );
 	}
+
+	public function test_fair_sending_sends_each_address_once_over_two_returns() {
+		update_option(
+			'perfbis_settings',
+			array(
+				'sending'      => 1,
+				'fair_sending' => 1,
+			)
+		);
+		$p = $this->product( 'outofstock' );
+		$p->set_manage_stock( true );
+		$p->set_stock_quantity( 4 );
+		$p->save();
+		update_post_meta( $p->get_id(), '_stock_status', 'outofstock' ); // Saving 4 units made it instock; it is returning now.
+		for ( $i = 0; $i < 10; $i++ ) {
+			Signups::add( $p->get_id(), $p->get_id(), "fair{$i}@example.com", 1 );
+		}
+		wc_update_product_stock_status( $p->get_id(), 'instock' );
+		SendJob::run();
+		$this->assertSame( 4, $this->sent() );
+
+		update_post_meta( $p->get_id(), '_stock_status', 'outofstock' );
+		update_post_meta( $p->get_id(), '_stock', 6 );
+		wc_update_product_stock_status( $p->get_id(), 'instock' );
+		SendJob::run();
+		$this->assertSame( 10, $this->sent() );
+		$to = array();
+		foreach ( tests_retrieve_phpmailer_instance()->mock_sent as $mail ) {
+			$to[] = $mail['to'][0][0];
+		}
+		$this->assertCount( 10, array_unique( $to ) );
+	}
 }

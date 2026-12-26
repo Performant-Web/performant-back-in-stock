@@ -34,7 +34,7 @@ final class StockWatcher {
 		if ( 'instock' !== $status || ! self::is_published( (int) $product_id, $product ) ) {
 			return;
 		}
-		if ( Signups::make_due( (int) $product_id ) > 0 ) {
+		if ( FairShare::make_due( (int) $product_id, $product ) > 0 ) {
 			self::schedule_send();
 		}
 	}

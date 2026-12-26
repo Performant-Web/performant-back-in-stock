@@ -151,10 +151,20 @@ class SettingsTest extends WP_UnitTestCase {
 			array(
 				'consent_line' => str_repeat( 'a', 200 ),
 				'button_label' => str_repeat( 'b', 40 ),
+				'sending'      => true,
+				'fair_sending' => true,
 			)
 		);
 		update_option( 'perfbis_db_version', 1 );
 		$size = strlen( serialize( get_option( 'perfbis_settings' ) ) ) + strlen( serialize( get_option( 'perfbis_db_version' ) ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions
 		$this->assertLessThan( 800, $size );
+	}
+
+	public function test_fair_sending_defaults_off_is_saved_and_kept() {
+		$this->assertFalse( Settings::fair_sending() );
+		Settings::save( array( 'fair_sending' => true ) );
+		$this->assertTrue( Settings::fair_sending() );
+		Settings::save( array( 'button_label' => 'Tell me' ) );
+		$this->assertTrue( Settings::fair_sending() );
 	}
 }
