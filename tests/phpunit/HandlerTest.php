@@ -185,6 +185,42 @@ class HandlerTest extends LifecycleTestCase {
 		$this->assertSame( 0, $this->count_rows() );
 	}
 
+	public function test_international_address_is_refused_and_stored_nothing() {
+		$id = $this->simple()->get_id();
+		foreach ( array( "jos\u{e9}@example.com", "jose@ex\u{e4}mple.de" ) as $email ) {
+			$this->assertSame( 'invalid', $this->post( $this->fields( $id, array( 'perfbis_email' => $email ) ) ), $email );
+		}
+		$this->assertSame( 0, $this->count_rows() );
+	}
+
+	public function test_ascii_form_of_international_domain_is_stored_as_typed() {
+		$id = $this->simple()->get_id();
+		$this->assertSame( 'thanks', $this->post( $this->fields( $id, array( 'perfbis_email' => 'jose@xn--exmple-cua.de' ) ) ) );
+		global $wpdb;
+		$this->assertSame( 'jose@xn--exmple-cua.de', $wpdb->get_var( 'SELECT email FROM ' . Signups::table() ) ); // phpcs:ignore WordPress.DB -- a test.
+	}
+
+	public function test_length_boundary_190_accepted_191_refused() {
+		$id    = $this->simple()->get_id();
+		$local = str_repeat( 'a', 64 );
+		$at190 = $local . '@' . str_repeat( 'b', 63 ) . '.' . str_repeat( 'c', 57 ) . '.com';
+		$at191 = $local . '@' . str_repeat( 'b', 63 ) . '.' . str_repeat( 'c', 58 ) . '.com';
+		$this->assertSame( 190, strlen( $at190 ) );
+		$this->assertSame( 191, strlen( $at191 ) );
+		$this->assertSame( 'invalid', $this->post( $this->fields( $id, array( 'perfbis_email' => $at191 ) ) ) );
+		$this->assertSame( 0, $this->count_rows() );
+		$this->assertSame( 'thanks', $this->post( $this->fields( $id, array( 'perfbis_email' => $at190 ) ) ) );
+		global $wpdb;
+		$this->assertSame( $at190, $wpdb->get_var( 'SELECT email FROM ' . Signups::table() ) ); // phpcs:ignore WordPress.DB -- a test.
+	}
+
+	public function test_upper_case_address_makes_one_row() {
+		$id = $this->simple()->get_id();
+		$this->assertSame( 'thanks', $this->post( $this->fields( $id, array( 'perfbis_email' => 'Shopper@Example.com' ) ) ) );
+		$this->assertSame( 'thanks', $this->post( $this->fields( $id, array( 'perfbis_email' => 'shopper@example.com' ) ) ) );
+		$this->assertSame( 1, $this->count_rows() );
+	}
+
 	public function test_limits() {
 		$id    = $this->simple()->get_id();
 		$other = $this->simple()->get_id();
