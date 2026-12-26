@@ -300,7 +300,7 @@ Edge cases to test: an email with a plus sign, an internationalised address, a v
 - **Requests made by a browser:** none of ours except the form's own POST to the store.
 - **Personal data stored:** the email address, the product, the time of consent and the version of the consent line; nothing else (no IP address, no user agent, no name). Kept until the message is sent, three failed tries, 12 months, removal by the owner or the eraser. Never displayed in the admin and never in a log.
 - **Exporter and eraser:** F7; privacy-policy text registered by `Privacy` on `admin_init`. The exporter pages by 100 rows; the eraser deletes every row of the address in one query, including a row being sent (that one message may still go out).
-- **Security beyond STANDARDS §3:** the handler checks the signed field, the hidden field, the caps and that the ID is a sold-out product or variation of ours to offer; the address is validated with `is_email()` and saved with `sanitize_email()`; every query uses `$wpdb->prepare()`; admin actions need the capability and a nonce; every output is escaped; no address is ever in a `GET` request. The site key never leaves the database.
+- **Security beyond STANDARDS §3:** the handler checks the signed field, the hidden field, the caps and that the ID is a sold-out product or variation of ours to offer; the address is validated with `is_email()` and saved with `sanitize_email()`, and an address that `sanitize_email()` would change (non-ASCII characters) is refused, not stored; every query uses `$wpdb->prepare()`; admin actions need the capability and a nonce; every output is escaped; no address is ever in a `GET` request. The site key never leaves the database.
 
 ## 14. Install, upgrade, deactivate, uninstall
 

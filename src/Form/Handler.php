@@ -91,8 +91,10 @@ final class Handler {
 			return 'not_sold_out';
 		}
 		$raw   = isset( $post['perfbis_email'] ) && is_string( $post['perfbis_email'] ) ? $post['perfbis_email'] : '';
-		$email = sanitize_email( wp_unslash( $raw ) );
-		if ( '' === $email || strlen( $email ) > 190 || ! is_email( $email ) ) {
+		$typed = trim( wp_unslash( $raw ) );
+		$email = sanitize_email( $typed );
+		// sanitize_email() silently drops non-ASCII characters; refuse rather than store a different address.
+		if ( '' === $email || $email !== $typed || strlen( $email ) > 190 || ! is_email( $email ) ) {
 			return 'invalid';
 		}
 		$counts = Signups::guard_counts( $product_id, Signups::email_key( $email ) );

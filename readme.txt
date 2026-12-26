@@ -19,6 +19,7 @@ On a sold-out product, a shopper leaves an email address in a form under the sto
 
 = 0.1.0 =
 * In development.
+* An address with non-ASCII characters (such as `josé@example.com`) is refused with "Please enter a valid email address." and nothing is stored; the ASCII form of an internationalised domain is accepted as typed.
 * `wp performant-bis status` prints the same counts and state as the screen's header (sending, waiting, due, sending now, sent and failed in the last 30 days, last run, status and cause), in table, JSON, CSV or YAML with `--format`. It exits 1 when messages are failing and never prints an address.
 * Activation creates the signups table, the default settings (sending off) and the site key, and schedules a daily expiry job; deactivation unschedules it; uninstall deletes the table, every option and the scheduled actions on every site, unless Keep data is set.
 * On a sold-out simple product in a classic theme, a form under the stock line takes an email address (pre-filled with a logged-in shopper's billing email) and shows the result after sending, without JavaScript and with no script or query of ours.
