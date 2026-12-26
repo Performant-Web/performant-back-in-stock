@@ -1,6 +1,7 @@
 import { request as playwrightRequest, type APIRequestContext } from '@playwright/test';
 import { test, expect, type RequestUtils } from '@wordpress/e2e-test-utils-playwright';
 import { perfHarness, perfSamples, testsCli } from '../utils/debug-log';
+import { deleteProduct, groupedProduct } from '../utils/lab';
 
 // Org pain suite, frontend-zero (QUALITY §3 and §5, SPEC §10): five front-end URLs, each
 // requested 50 times with the plugin inactive and 50 times active (in alternating rounds),
@@ -110,6 +111,9 @@ test.describe( 'Org pain suite: nothing added to the front end', () => {
 	let frontEnd: string[] = [];
 	let postId = 0;
 	let pageId = 0;
+	// v0.2 grouped products (SPEC F10): one with an in-stock child and one whose children are all in stock.
+	let mixedGroup = { id: 0, link: '', children: [] as number[] };
+	let allInGroup = { id: 0, link: '', children: [] as number[] };
 
 	test.beforeAll( async ( { requestUtils } ) => {
 		const post = await requestUtils.createPost( { title: 'Frontend zero post', content: 'Measured.', status: 'publish' } );
@@ -117,7 +121,17 @@ test.describe( 'Org pain suite: nothing added to the front end', () => {
 		postId = post.id;
 		pageId = page.id;
 		const category = ( await requestUtils.rest( { path: '/wp/v2/categories/1' } ) ) as { link: string };
-		frontEnd = [ '/', pathOf( post.link ), pathOf( page.link ), pathOf( category.link ), '/?p=999999999' ];
+		mixedGroup = groupedProduct( 'Frontend zero group mixed', [ 'outofstock', 'instock' ] );
+		allInGroup = groupedProduct( 'Frontend zero group all in', [ 'instock', 'instock' ] );
+		frontEnd = [
+			'/',
+			pathOf( post.link ),
+			pathOf( page.link ),
+			pathOf( category.link ),
+			pathOf( mixedGroup.link ),
+			pathOf( allInGroup.link ),
+			'/?p=999999999',
+		];
 		perfHarness( 'on' );
 	} );
 
@@ -126,6 +140,12 @@ test.describe( 'Org pain suite: nothing added to the front end', () => {
 		await requestUtils.rest( { method: 'PUT', path: `/wp/v2/plugins/${ PLUGIN }`, data: { status: 'active' } } );
 		await requestUtils.rest( { method: 'DELETE', path: `/wp/v2/posts/${ postId }`, params: { force: true } } );
 		await requestUtils.rest( { method: 'DELETE', path: `/wp/v2/pages/${ pageId }`, params: { force: true } } );
+		for ( const group of [ mixedGroup, allInGroup ] ) {
+			for ( const child of group.children ) {
+				deleteProduct( child );
+			}
+			deleteProduct( group.id );
+		}
 	} );
 
 	test( 'front-end pages: +0 queries, 50 requests each', async ( { requestUtils, baseURL }, testInfo ) => {
