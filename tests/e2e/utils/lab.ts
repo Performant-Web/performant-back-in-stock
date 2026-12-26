@@ -84,3 +84,23 @@ export function variableProduct( name: string, statuses: Record< string, 'instoc
 	);
 	return JSON.parse( json.trim().split( '\n' ).pop() ?? '{}' );
 }
+
+/** Record each outgoing message's recipient instead of sending (tests/e2e/fixtures/mail-recorder.php). */
+export function mailRecorder( action: 'on' | 'off' ): void {
+	testsCli(
+		action === 'on'
+			? 'mkdir -p wp-content/mu-plugins && cp wp-content/plugins/performant-back-in-stock/tests/e2e/fixtures/mail-recorder.php wp-content/mu-plugins/perfbis-mail-recorder.php && rm -f wp-content/perfbis-mail.jsonl'
+			: 'rm -f wp-content/mu-plugins/perfbis-mail-recorder.php wp-content/perfbis-mail.jsonl'
+	);
+}
+
+/** The recipients recorded so far. */
+export function recordedRecipients(): string[] {
+	const lines = testsCli( 'cat wp-content/perfbis-mail.jsonl 2>/dev/null || true' );
+	return lines.split( '\n' ).filter( ( line ) => line.trim() ).map( ( line ) => ( JSON.parse( line ) as { to: string } ).to );
+}
+
+/** Set a product's stock status. */
+export function setStock( id: number, status: 'instock' | 'outofstock' ): void {
+	testsCli( `wp eval '$p = wc_get_product( ${ Number( id ) } ); $p->set_stock_status( "${ status }" ); $p->save();'` );
+}
