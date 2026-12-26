@@ -18,3 +18,4 @@ parameters:
 				- src/Form/Guard.php
 				- src/Form/Handler.php
 				- src/Form/Renderer.php
+				- src/StockWatcher.php
