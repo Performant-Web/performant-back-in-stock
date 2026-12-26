@@ -1,0 +1,144 @@
+<?php
+/**
+ * The form on a sold-out simple product, in classic templates (SPEC F1, §6 rules 4, 5 and 10, §10).
+ *
+ * @package Performant\BackInStock
+ */
+
+namespace Performant\BackInStock\Form;
+
+use Performant\BackInStock\Settings;
+use WC_Customer;
+use WC_Product;
+
+/**
+ * Prints one form, its inline CSS and the handler's result message under the stock line.
+ * No script, no stylesheet file, no query of ours: settings are autoloaded and the product is loaded.
+ */
+final class Renderer {
+
+	const CODES = array( 'thanks', 'invalid', 'not_sold_out', 'limit', 'retry' );
+
+	const CSS = '.perfbis-form{margin:1em 0}'
+		. '.perfbis-form label{display:block;margin-bottom:.25em}'
+		. '.perfbis-form input[type=email]{width:100%;max-width:24em;box-sizing:border-box}'
+		. '.perfbis-consent{font-size:.875em;margin:.5em 0}'
+		. '.perfbis-message{margin:1em 0;font-weight:600}'
+		. '.perfbis-hp{position:absolute!important;left:-9999px;width:1px;height:1px;overflow:hidden}';
+
+	/**
+	 * Whether the inline CSS was printed on this page.
+	 *
+	 * @var bool
+	 */
+	private static bool $css_printed = false;
+
+	/**
+	 * Hook the form right after WooCommerce's add-to-cart block (priority 30), which prints the stock line.
+	 */
+	public static function register(): void {
+		add_action( 'woocommerce_single_product_summary', array( self::class, 'render' ), 31 );
+	}
+
+	/**
+	 * Print the form, the message, or nothing.
+	 */
+	public static function render(): void {
+		global $product;
+		if ( ! $product instanceof WC_Product ) {
+			return;
+		}
+		$message  = Handler::message( self::code() );
+		$offered  = $product->is_type( 'simple' ) ? Guard::offerable( $product->get_id() ) : null;
+		$offered  = $offered instanceof WC_Product && $offered->is_type( 'simple' ) ? $offered : null;
+		$has_form = null !== $offered;
+		if ( ! $has_form && '' === $message ) {
+			return;
+		}
+
+		self::css();
+		if ( ! $has_form ) {
+			self::message( $message );
+			return;
+		}
+		self::form( $offered->get_id(), $message );
+	}
+
+	/**
+	 * The result code from the redirect, when it is one of the handler's.
+	 */
+	private static function code(): string {
+		// Only compared with a fixed list; a read-only display of the handler's result, so no nonce.
+		$code = isset( $_GET['perfbis'] ) && is_string( $_GET['perfbis'] ) ? sanitize_key( wp_unslash( $_GET['perfbis'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		return in_array( $code, self::CODES, true ) ? $code : '';
+	}
+
+	/**
+	 * Print the result message.
+	 *
+	 * @param string $message Text from Handler::message(); never contains the address.
+	 */
+	private static function message( string $message ): void {
+		if ( '' !== $message ) {
+			echo '<p class="perfbis-message" role="status">' . esc_html( $message ) . '</p>';
+		}
+	}
+
+	/**
+	 * Print the form.
+	 *
+	 * @param int    $product_id Product ID.
+	 * @param string $message    Result message, or ''.
+	 */
+	private static function form( int $product_id, string $message ): void {
+		?>
+		<form id="perfbis-form" class="perfbis-form" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+			<?php self::message( $message ); ?>
+			<input type="hidden" name="action" value="<?php echo esc_attr( Handler::ACTION ); ?>">
+			<input type="hidden" name="perfbis_product" value="<?php echo esc_attr( (string) $product_id ); ?>">
+			<input type="hidden" name="perfbis_sig" value="<?php echo esc_attr( Guard::signature( $product_id ) ); ?>">
+			<div class="perfbis-hp" aria-hidden="true">
+				<label for="perfbis-field"><?php esc_html_e( 'Leave this field empty', 'performant-back-in-stock' ); ?></label>
+				<input type="text" id="perfbis-field" name="<?php echo esc_attr( Guard::FIELD ); ?>" value="" tabindex="-1" autocomplete="off">
+			</div>
+			<label for="perfbis-email"><?php esc_html_e( 'Email address', 'performant-back-in-stock' ); ?></label>
+			<input type="email" id="perfbis-email" name="perfbis_email" value="<?php echo esc_attr( self::prefill() ); ?>" required autocomplete="email">
+			<p class="perfbis-consent"><?php echo esc_html( Settings::consent_line() ); ?></p>
+			<button type="submit" class="button"><?php echo esc_html( Settings::button_label() ); ?></button>
+		</form>
+		<?php
+	}
+
+	/**
+	 * The logged-in shopper's billing email, else '' (SPEC F1, §6 rule 4). Never the account email.
+	 */
+	private static function prefill(): string {
+		$user_id = get_current_user_id();
+		if ( $user_id <= 0 ) {
+			return '';
+		}
+		$customer = function_exists( 'WC' ) ? WC()->customer : null;
+		if ( $customer instanceof WC_Customer && $customer->get_id() === $user_id ) {
+			return (string) $customer->get_billing_email();
+		}
+		return (string) get_user_meta( $user_id, 'billing_email', true );
+	}
+
+	/**
+	 * Print the inline CSS once per page. Inherits the theme's fonts and its .button.
+	 */
+	private static function css(): void {
+		if ( self::$css_printed ) {
+			return;
+		}
+		self::$css_printed = true;
+		echo '<style id="perfbis-css">' . self::CSS . '</style>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- a constant of ours.
+	}
+
+	/**
+	 * Forget that the CSS was printed: for a new page in the same process (tests).
+	 */
+	public static function reset(): void {
+		self::$css_printed = false;
+	}
+}
