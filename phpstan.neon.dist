@@ -21,3 +21,8 @@ parameters:
 				- src/Form/Renderer.php
 				- src/StockWatcher.php
 				- src/Mail/BackInStockEmail.php
+				- src/Jobs/SendJob.php
+		-
+			identifier: function.notFound
+			paths:
+				- src/Jobs/SendJob.php
