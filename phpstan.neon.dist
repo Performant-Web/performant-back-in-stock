@@ -17,6 +17,7 @@ parameters:
 		-
 			identifier: class.notFound
 			paths:
+				- src/Form/Grouped.php
 				- src/Form/Guard.php
 				- src/Form/Handler.php
 				- src/Form/Renderer.php

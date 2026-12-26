@@ -65,10 +65,27 @@ final class Handler {
 			wp_die( esc_html( self::message( 'not_sold_out' ) ), '', array( 'response' => 400 ) );
 		}
 		$parent_id = $product->is_type( 'variation' ) ? $product->get_parent_id() : $product->get_id();
-		$url       = get_permalink( $parent_id );
+		$group_id  = self::group_id( $post, $product_id );
+		$url       = get_permalink( $group_id > 0 ? $group_id : $parent_id );
 		$url       = $url ? $url : home_url( '/' );
 
 		self::redirect( $url, self::code( $post, $product_id, $parent_id ) );
+	}
+
+	/**
+	 * The grouped product's ID when the post names a published group that holds this child, else 0.
+	 * It only chooses the page the shopper returns to; it is not signed.
+	 *
+	 * @param array<string, mixed> $post       Posted values.
+	 * @param int                  $product_id Posted child ID.
+	 */
+	private static function group_id( array $post, int $product_id ): int {
+		$group_id = isset( $post['perfbis_group'] ) && is_scalar( $post['perfbis_group'] ) ? absint( $post['perfbis_group'] ) : 0;
+		if ( $group_id <= 0 || 'publish' !== get_post_status( $group_id ) ) {
+			return 0;
+		}
+		$group = function_exists( 'wc_get_product' ) ? wc_get_product( $group_id ) : false;
+		return $group instanceof WC_Product && $group->is_type( 'grouped' ) && in_array( $product_id, $group->get_children(), true ) ? $group_id : 0;
 	}
 
 	/**

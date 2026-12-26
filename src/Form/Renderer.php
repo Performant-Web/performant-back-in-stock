@@ -25,6 +25,7 @@ final class Renderer {
 		. '.perfbis-form input[type=email]{width:100%;max-width:24em;box-sizing:border-box}'
 		. '.perfbis-consent{font-size:.875em;margin:.5em 0}'
 		. '.perfbis-message{margin:1em 0;font-weight:600}'
+		. '.perfbis-grouped fieldset{border:0;margin:0;padding:0}'
 		. '.perfbis-hp{position:absolute!important;left:-9999px;width:1px;height:1px;overflow:hidden}';
 
 	/**
@@ -110,6 +111,16 @@ final class Renderer {
 				// by the browser; so the fields there point at this one by their form attribute.
 				echo '<form id="perfbis-vform" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"></form>';
 			}
+			return;
+		}
+		if ( $product->is_type( 'grouped' ) ) {
+			$html = Grouped::html( $product, $message );
+			if ( '' === $html ) {
+				self::$drawn = false;
+				return;
+			}
+			self::css();
+			echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped where built.
 			return;
 		}
 		$listed   = ! $product->is_type( 'variation' ) && in_array( $product->get_type(), Guard::types(), true );
@@ -233,7 +244,7 @@ final class Renderer {
 	/**
 	 * The logged-in shopper's billing email, else '' (SPEC F1, §6 rule 4). Never the account email.
 	 */
-	private static function prefill(): string {
+	public static function prefill(): string {
 		$user_id = get_current_user_id();
 		if ( $user_id <= 0 ) {
 			return '';

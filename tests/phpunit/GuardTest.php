@@ -100,6 +100,13 @@ class GuardTest extends LifecycleTestCase {
 		remove_filter( 'perfbis_product_types', $add );
 	}
 
+	public function test_signature_is_for_one_child() {
+		$a = $this->simple()->get_id();
+		$e = $this->simple()->get_id();
+		$this->assertFalse( Guard::signature_ok( $a, Guard::signature( $e ) ) );
+		$this->assertTrue( Guard::signature_ok( $a, Guard::signature( $a ) ) );
+	}
+
 	public function test_not_offerable() {
 		$id = $this->simple()->get_id();
 		$this->assertNull( Guard::offerable( $this->simple( 'instock' )->get_id() ) );

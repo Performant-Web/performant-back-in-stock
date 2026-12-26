@@ -128,3 +128,16 @@ export function sendQueueIdle(): boolean {
 export function setStock( id: number, status: 'instock' | 'outofstock' ): void {
 	testsCli( `wp eval '$p = wc_get_product( ${ Number( id ) } ); $p->set_stock_status( "${ status }" ); $p->save();'` );
 }
+
+/** A published grouped product with one simple child for each stock status given; returns its permalink and the children's IDs. */
+export function groupedProduct( name: string, statuses: ( 'instock' | 'outofstock' )[] ): { id: number; link: string; children: number[] } {
+	const safe = name.replace( /[^A-Za-z0-9 ]/g, '' );
+	const stock = statuses.map( ( s ) => ( s === 'instock' ? 'instock' : 'outofstock' ) );
+	const json = testsCli(
+		`wp eval '$stock = array( ${ stock.map( ( x ) => `"${ x }"` ).join( ', ' ) } ); $ids = array();` +
+			` foreach ( $stock as $i => $s ) { $c = new WC_Product_Simple(); $c->set_name( "${ safe } child " . ( $i + 1 ) ); $c->set_status( "publish" ); $c->set_regular_price( "5" ); $c->set_manage_stock( false ); $c->set_stock_status( $s ); $c->save(); $ids[] = $c->get_id(); }` +
+			` $g = new WC_Product_Grouped(); $g->set_name( "${ safe }" ); $g->set_status( "publish" ); $g->set_children( $ids ); $g->save();` +
+			` echo wp_json_encode( array( "id" => $g->get_id(), "link" => get_permalink( $g->get_id() ), "children" => $ids ) );'`
+	);
+	return JSON.parse( json.trim().split( '\n' ).pop() ?? '{}' );
+}

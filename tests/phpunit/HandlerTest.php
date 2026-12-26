@@ -12,6 +12,7 @@ use Performant\BackInStock\Form\Handler;
 use Performant\BackInStock\Lifecycle;
 use Performant\BackInStock\Settings;
 use Performant\BackInStock\Signups;
+use WC_Product_Grouped;
 use WC_Product_Simple;
 use WC_Product_Variable;
 use WC_Product_Variation;
@@ -155,6 +156,47 @@ class HandlerTest extends LifecycleTestCase {
 		$row = $wpdb->get_row( 'SELECT * FROM ' . Signups::table(), ARRAY_A ); // phpcs:ignore WordPress.DB -- a test.
 		$this->assertSame( (string) $variation->get_id(), $row['product_id'] );
 		$this->assertSame( (string) $parent->get_id(), $row['parent_id'] );
+	}
+
+	public function test_child_post_returns_to_the_group() {
+		$a     = $this->simple()->get_id();
+		$e     = $this->simple()->get_id();
+		$group = new WC_Product_Grouped();
+		$group->set_name( 'Group' );
+		$group->set_status( 'publish' );
+		$group->set_children( array( $a, $e ) );
+		$group->save();
+		$other = new WC_Product_Grouped();
+		$other->set_name( 'Other' );
+		$other->set_status( 'publish' );
+		$other->set_children( array( $e ) );
+		$other->save();
+
+		$this->assertSame( 'thanks', $this->post( $this->fields( $a, array( 'perfbis_group' => (string) $group->get_id() ) ) ) );
+		$this->assertSame( get_permalink( $group->get_id() ), $this->target() );
+		$this->assertStringEndsWith( 'perfbis=thanks#perfbis-form', $this->redirect[0] );
+		$this->assertSame( 1, $this->count_rows() );
+		global $wpdb;
+		$row = $wpdb->get_row( 'SELECT * FROM ' . Signups::table(), ARRAY_A ); // phpcs:ignore WordPress.DB -- a test.
+		$this->assertSame( (string) $a, $row['product_id'] );
+		$this->assertSame( (string) $a, $row['parent_id'] );
+
+		$again = $this->fields(
+			$a,
+			array(
+				'perfbis_group' => (string) $other->get_id(),
+				'perfbis_email' => 'c@example.com',
+			)
+		);
+		$this->assertSame( 'thanks', $this->post( $again ) );
+		$this->assertSame( get_permalink( $a ), $this->target() );
+	}
+
+	public function test_child_post_with_another_childs_signature_stores_nothing() {
+		$a = $this->simple()->get_id();
+		$e = $this->simple()->get_id();
+		$this->assertSame( 'retry', $this->post( $this->fields( $a, array( 'perfbis_sig' => Guard::signature( $e ) ) ) ) );
+		$this->assertSame( 0, $this->count_rows() );
 	}
 
 	public function test_listed_type_signs_up_and_unlisted_does_not() {
