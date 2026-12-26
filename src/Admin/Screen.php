@@ -7,16 +7,23 @@
 
 namespace Performant\BackInStock\Admin;
 
+use Performant\BackInStock\Jobs\Log;
 use Performant\BackInStock\Settings;
+use Performant\BackInStock\Signups;
+use Performant\BackInStock\StockWatcher;
 use WP_Error;
 
 /**
- * The submenu, the settings form and its save handler. Products table, results and status come later.
+ * The submenu, the settings form, the waiting-products table with its two actions, and the last
+ * results. Never shows or handles an address. Status comes later.
  */
 final class Screen {
 
-	const SLUG   = 'perfbis';
-	const ACTION = 'perfbis_save_settings';
+	const SLUG        = 'perfbis';
+	const ACTION      = 'perfbis_save_settings';
+	const SEND_ACTION = 'perfbis_send_now';
+	const DROP_ACTION = 'perfbis_remove';
+	const PER_PAGE    = 20;
 
 	/**
 	 * Hook the menu and the save handler.
@@ -24,6 +31,8 @@ final class Screen {
 	public static function register(): void {
 		add_action( 'admin_menu', array( self::class, 'add_menu' ) );
 		add_action( 'admin_post_' . self::ACTION, array( self::class, 'save' ) );
+		add_action( 'admin_post_' . self::SEND_ACTION, array( self::class, 'send_now' ) );
+		add_action( 'admin_post_' . self::DROP_ACTION, array( self::class, 'remove' ) );
 	}
 
 	/**
@@ -66,7 +75,21 @@ final class Screen {
 			$settings['consent_line'] = $notice['form']['consent_line'];
 			$settings['button_label'] = $notice['form']['button_label'];
 		}
+		$products = Products::view( self::page_number(), self::PER_PAGE );
+		$results  = Log::recent( 20 );
+		$ids      = array_filter( array_map( 'intval', array_column( $results, 'product_id' ) ) );
+		if ( $ids ) {
+			_prime_post_caches( array_values( array_unique( $ids ) ), false, false ); // One query for the results' names.
+		}
 		require PERFBIS_DIR . '/templates/admin/screen.php';
+	}
+
+	/**
+	 * The table page asked for, from ?paged=.
+	 */
+	private static function page_number(): int {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- a read-only page number.
+		return isset( $_GET['paged'] ) ? max( 1, absint( wp_unslash( $_GET['paged'] ) ) ) : 1;
 	}
 
 	/**
@@ -81,11 +104,12 @@ final class Screen {
 			'form'    => null,
 		);
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- a read-only result code.
-		$result = isset( $_GET['perfbis_result'] ) ? sanitize_key( wp_unslash( $_GET['perfbis_result'] ) ) : '';
-		if ( 'saved' === $result ) {
+		$result   = isset( $_GET['perfbis_result'] ) ? sanitize_key( wp_unslash( $_GET['perfbis_result'] ) ) : '';
+		$messages = self::action_messages();
+		if ( isset( $messages[ $result ] ) ) {
 			return array(
-				'type'    => 'success',
-				'message' => __( 'Settings saved.', 'performant-back-in-stock' ),
+				'type'    => 'soldout' === $result ? 'warning' : 'success',
+				'message' => $messages[ $result ],
 				'form'    => null,
 			);
 		}
@@ -105,6 +129,24 @@ final class Screen {
 				'consent_line' => (string) ( $kept['consent_line'] ?? '' ),
 				'button_label' => (string) ( $kept['button_label'] ?? '' ),
 			),
+		);
+	}
+
+	/**
+	 * Notices after a save or an action, by result code. Counts only, never an address.
+	 *
+	 * @return array<string, string>
+	 */
+	private static function action_messages(): array {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- a read-only count.
+		$count = isset( $_GET['perfbis_count'] ) ? absint( wp_unslash( $_GET['perfbis_count'] ) ) : 0;
+		return array(
+			'saved'   => __( 'Settings saved.', 'performant-back-in-stock' ),
+			/* translators: %d: how many people a message is being sent to. */
+			'sent'    => sprintf( _n( 'Sending to %d person has started.', 'Sending to %d people has started.', $count, 'performant-back-in-stock' ), $count ),
+			/* translators: %d: how many waiting requests were removed. */
+			'removed' => sprintf( _n( 'Removed %d request.', 'Removed %d requests.', $count, 'performant-back-in-stock' ), $count ),
+			'soldout' => __( 'This product is sold out, so nothing was sent.', 'performant-back-in-stock' ),
 		);
 	}
 
@@ -150,6 +192,68 @@ final class Screen {
 			$url = add_query_arg( 'perfbis_result', 'saved', $url );
 		}
 		wp_safe_redirect( $url );
+		exit;
+	}
+
+	/**
+	 * "Send now": the product's waiting rows become due and one sender run is scheduled, as on a
+	 * restock (SPEC F4, F5). Nothing happens for a product that is not in stock.
+	 */
+	public static function send_now(): void {
+		$product_id = self::checked_product( self::SEND_ACTION );
+		$args       = array( 'perfbis_result' => 'soldout' );
+		if ( Products::can_send( wc_get_product( $product_id ) ) ) {
+			$count = Signups::make_due( $product_id );
+			if ( $count > 0 ) {
+				StockWatcher::schedule_send();
+			}
+			$args = array(
+				'perfbis_result' => 'sent',
+				'perfbis_count'  => $count,
+			);
+		}
+		self::back( $args );
+	}
+
+	/**
+	 * "Remove all waiting": delete every row of the product, whatever its state, and log the count.
+	 */
+	public static function remove(): void {
+		$product_id = self::checked_product( self::DROP_ACTION );
+		$count      = Signups::delete_for_product( $product_id );
+		if ( $count > 0 ) {
+			Log::add( 'removed', $product_id, $count );
+		}
+		self::back(
+			array(
+				'perfbis_result' => 'removed',
+				'perfbis_count'  => $count,
+			)
+		);
+	}
+
+	/**
+	 * Check the capability (403) and the product's nonce (403), then return the posted product ID.
+	 *
+	 * @param string $action Action name; the nonce is the action and the product ID.
+	 */
+	private static function checked_product( string $action ): int {
+		if ( ! current_user_can( self::capability() ) ) {
+			wp_die( esc_html__( 'You do not have permission to do this.', 'performant-back-in-stock' ), '', array( 'response' => 403 ) );
+		}
+		// The nonce names the product, so it is read first and checked just below.
+		$product_id = isset( $_POST['product_id'] ) ? absint( wp_unslash( $_POST['product_id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		check_admin_referer( $action . '_' . $product_id );
+		return $product_id;
+	}
+
+	/**
+	 * Redirect back to the screen with a result code.
+	 *
+	 * @param array<string, int|string> $args Query arguments.
+	 */
+	private static function back( array $args ): void {
+		wp_safe_redirect( add_query_arg( $args, admin_url( 'admin.php?page=' . self::SLUG ) ) );
 		exit;
 	}
 }

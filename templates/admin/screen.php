@@ -6,7 +6,9 @@
  *
  * @var array{sending: bool, consent_line: string, button_label: string} $settings Settings to show.
  * @var bool                                                            $keep     Keep data.
- * @var array{type: string, message: string}                            $notice   Notice after a save.
+ * @var array{type: string, message: string}                            $notice   Notice after a save or an action.
+ * @var array<string, mixed>                                            $products The waiting-products table's page.
+ * @var array<int, array<string, mixed>>                                $results  The newest log entries.
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -61,6 +63,5 @@ defined( 'ABSPATH' ) || exit;
 		<?php submit_button( __( 'Save settings', 'performant-back-in-stock' ) ); ?>
 	</form>
 
-	<div data-perfbis-products></div>
-	<div data-perfbis-results></div>
+	<?php require __DIR__ . '/products.php'; ?>
 </div>
