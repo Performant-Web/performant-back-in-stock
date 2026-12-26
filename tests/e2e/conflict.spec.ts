@@ -1,5 +1,6 @@
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 import { testsCli, readDebugLog, clearDebugLog } from './utils/debug-log';
+import { pluginNotices } from './utils/notices';
 import {
 	deleteProduct,
 	deleteRows,
@@ -29,6 +30,17 @@ const CONFLICT_SET: Record< string, string > = {
 };
 
 const THEMES: Record< string, () => string > = { classic: useLabTheme, block: useBlockTheme };
+
+// Runs without PERFBIS_CONFLICT, so bin/check --gate proves the notice filter catches a planted plugin
+// notice and ignores core's, before the opt-in run relies on it.
+test( 'the plugin-notice filter catches a plugin notice and ignores core', () => {
+	const sample = [
+		'[26-Dec-2026 11:00:00 UTC] PHP Notice:  Undefined variable $x in /var/www/html/wp-content/plugins/x/x.php on line 3',
+		'[26-Dec-2026 11:00:01 UTC] PHP Deprecated:  foo() in /var/www/html/wp-includes/load.php on line 9',
+		'[26-Dec-2026 11:00:02 UTC] PHP Warning:  bar in /var/www/html/wp-content/themes/t/functions.php on line 2',
+	].join( '\n' );
+	expect( pluginNotices( sample ) ).toEqual( [ sample.split( '\n' )[ 0 ] ] );
+} );
 
 test.describe( 'Conflict set', () => {
 	test.skip( ! process.env.PERFBIS_CONFLICT, 'Opt-in: set PERFBIS_CONFLICT=1 (installs plugins from wordpress.org).' );
@@ -84,15 +96,14 @@ test.describe( 'Conflict set', () => {
 				await context.close();
 
 				setStock( product.id, 'instock' );
-				testsCli( 'wp action-scheduler run --group=performant-back-in-stock || true' );
+				testsCli( 'wp action-scheduler run --group=performant-back-in-stock' );
 				expect( recordedRecipients().filter( ( to ) => to === address ) ).toHaveLength( 1 );
 				expect( signupRows( product.id ) ).toHaveLength( 0 );
 
 				const response = await admin.visitAdminPage( 'admin.php', 'page=perfbis' ).then( () => page.reload() );
 				expect( response?.status(), 'our screen loads' ).toBe( 200 );
 
-				const lines = readDebugLog().split( '\n' ).filter( ( l ) => /PHP (Fatal error|Warning|Notice|Deprecated)/.test( l ) && l.includes( '/wp-content/plugins/' ) );
-				expect( lines, 'new debug.log lines from plugin files' ).toEqual( [] );
+				expect( pluginNotices( readDebugLog() ), 'new debug.log lines from plugin files' ).toEqual( [] );
 			} finally {
 				deleteRows( product.id );
 				deleteProduct( product.id );
