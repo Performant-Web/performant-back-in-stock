@@ -79,13 +79,21 @@ final class Screen {
 		}
 		$counts   = Status::counts();
 		$status   = Status::header( $counts );
-		$products = Products::view( self::page_number(), self::PER_PAGE );
+		$products = Products::view( self::page_number(), self::PER_PAGE, self::view_name() );
 		$results  = Log::recent( 20 );
 		$ids      = array_filter( array_map( 'intval', array_column( $results, 'product_id' ) ) );
 		if ( $ids ) {
 			_prime_post_caches( array_values( array_unique( $ids ) ), false, false ); // One query for the results' names.
 		}
 		require PERFBIS_DIR . '/templates/admin/screen.php';
+	}
+
+	/**
+	 * The view asked for, from ?perfbis_view=; Products::view() turns an unknown name into "all".
+	 */
+	private static function view_name(): string {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- a read-only view name.
+		return isset( $_GET['perfbis_view'] ) ? sanitize_key( wp_unslash( $_GET['perfbis_view'] ) ) : '';
 	}
 
 	/**
@@ -270,6 +278,11 @@ final class Screen {
 	 * @param array<string, int|string> $args Query arguments.
 	 */
 	private static function back( array $args ): void {
+		// The owner stays in the view they were in (F13). Nonce checked in checked_product().
+		$view = isset( $_POST['perfbis_view'] ) ? sanitize_key( wp_unslash( $_POST['perfbis_view'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		if ( in_array( $view, Products::views(), true ) && 'all' !== $view ) {
+			$args['perfbis_view'] = $view;
+		}
 		wp_safe_redirect( add_query_arg( $args, admin_url( 'admin.php?page=' . self::SLUG ) ) );
 		exit;
 	}

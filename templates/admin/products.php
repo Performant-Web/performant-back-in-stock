@@ -4,7 +4,7 @@
  *
  * @package Performant\BackInStock
  *
- * @var array{missing: bool, total: int, pages: int, page: int, rows: array<int, array<string, mixed>>} $products The table's page.
+ * @var array{missing: bool, total: int, pages: int, page: int, view: string, counts: array<string, int>|null, filtered: bool, rows: array<int, array<string, mixed>>} $products The table's page.
  * @var array<int, array<string, mixed>>                                                                   $results  The newest log entries.
  */
 
@@ -12,7 +12,17 @@ use Performant\BackInStock\Admin\Screen;
 
 defined( 'ABSPATH' ) || exit;
 
-$perfbis_events = array(
+$perfbis_view_labels = array(
+	'all'     => __( 'All', 'performant-back-in-stock' ),
+	'soldout' => __( 'Sold out', 'performant-back-in-stock' ),
+	'instock' => __( 'In stock, rows waiting', 'performant-back-in-stock' ),
+	'short'   => __( 'In stock, fewer units than rows', 'performant-back-in-stock' ),
+);
+$perfbis_view_url    = static function ( string $view ): string {
+	$url = admin_url( 'admin.php?page=' . Screen::SLUG );
+	return 'all' === $view ? $url : add_query_arg( 'perfbis_view', $view, $url );
+};
+$perfbis_events      = array(
 	'sent'     => __( 'sent', 'performant-back-in-stock' ),
 	'failed'   => __( 'failed', 'performant-back-in-stock' ),
 	'expired'  => __( 'expired', 'performant-back-in-stock' ),
@@ -24,8 +34,26 @@ $perfbis_events = array(
 <div data-perfbis-products>
 <?php if ( $products['missing'] ) : ?>
 	<div class="notice notice-error inline"><p><?php esc_html_e( 'The requests table is missing. Deactivate and activate the plugin to create it.', 'performant-back-in-stock' ); ?></p></div>
+<?php else : ?>
+	<?php if ( $products['filtered'] && is_array( $products['counts'] ) ) : ?>
+		<ul class="subsubsub">
+		<?php foreach ( $perfbis_view_labels as $perfbis_name => $perfbis_label ) : ?>
+			<?php $perfbis_current = $perfbis_name === $products['view']; ?>
+			<li><a href="<?php echo esc_url( $perfbis_view_url( $perfbis_name ) ); ?>"<?php echo $perfbis_current ? ' class="current" aria-current="page"' : ''; ?>><?php echo esc_html( $perfbis_label ); ?> <span class="count">(<?php echo esc_html( number_format_i18n( (int) $products['counts'][ $perfbis_name ] ) ); ?>)</span></a><?php echo 'short' === $perfbis_name ? '' : ' |'; ?></li>
+		<?php endforeach; ?>
+		</ul>
+		<br class="clear">
+	<?php else : ?>
+		<div class="notice notice-warning inline"><p><?php esc_html_e( 'The filter is not available.', 'performant-back-in-stock' ); ?></p></div>
+	<?php endif; ?>
+<?php endif; ?>
+<?php if ( $products['missing'] ) : ?>
 <?php elseif ( ! $products['rows'] ) : ?>
-	<p><?php esc_html_e( 'No one is waiting for a product.', 'performant-back-in-stock' ); ?></p>
+	<?php if ( 'all' === $products['view'] ) : ?>
+		<p><?php esc_html_e( 'No one is waiting for a product.', 'performant-back-in-stock' ); ?></p>
+	<?php else : ?>
+		<p><?php esc_html_e( 'No products in this view.', 'performant-back-in-stock' ); ?></p>
+	<?php endif; ?>
 <?php else : ?>
 	<table class="widefat striped">
 		<thead>
@@ -58,6 +86,7 @@ $perfbis_events = array(
 						<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:inline">
 							<input type="hidden" name="action" value="<?php echo esc_attr( Screen::SEND_ACTION ); ?>">
 							<input type="hidden" name="product_id" value="<?php echo esc_attr( (string) $perfbis_id ); ?>">
+							<input type="hidden" name="perfbis_view" value="<?php echo esc_attr( $products['view'] ); ?>">
 							<?php wp_nonce_field( Screen::SEND_ACTION . '_' . $perfbis_id, '_wpnonce', true ); ?>
 							<?php if ( $perfbis_row['can_send'] ) : ?>
 								<button type="submit" class="button button-primary"><?php esc_html_e( 'Send now', 'performant-back-in-stock' ); ?></button>
@@ -73,6 +102,7 @@ $perfbis_events = array(
 					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:inline">
 						<input type="hidden" name="action" value="<?php echo esc_attr( Screen::DROP_ACTION ); ?>">
 						<input type="hidden" name="product_id" value="<?php echo esc_attr( (string) $perfbis_id ); ?>">
+						<input type="hidden" name="perfbis_view" value="<?php echo esc_attr( $products['view'] ); ?>">
 						<?php wp_nonce_field( Screen::DROP_ACTION . '_' . $perfbis_id, '_wpnonce', true ); ?>
 						<button type="submit" class="button button-link-delete" onclick="return confirm( <?php echo esc_attr( (string) wp_json_encode( $perfbis_ask ) ); ?> );"><?php esc_html_e( 'Remove all waiting', 'performant-back-in-stock' ); ?></button>
 					</form>
@@ -95,7 +125,7 @@ $perfbis_events = array(
 					echo wp_kses_post(
 						(string) paginate_links(
 							array(
-								'base'    => add_query_arg( 'paged', '%#%', admin_url( 'admin.php?page=' . Screen::SLUG ) ),
+								'base'    => add_query_arg( 'paged', '%#%', $perfbis_view_url( $products['view'] ) ),
 								'format'  => '',
 								'current' => $products['page'],
 								'total'   => $products['pages'],

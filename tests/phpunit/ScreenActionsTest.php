@@ -125,9 +125,10 @@ class ScreenActionsTest extends LifecycleTestCase {
 	 * @param string $action     Screen::SEND_ACTION or Screen::DROP_ACTION.
 	 * @param int    $product_id Product ID posted.
 	 * @param bool   $nonce      Whether to send a valid nonce.
+	 * @param array  $extra      More posted fields.
 	 */
-	private function act( string $action, int $product_id, bool $nonce = true ): string {
-		$_POST    = array(
+	private function act( string $action, int $product_id, bool $nonce = true, array $extra = array() ): string {
+		$_POST    = $extra + array(
 			'product_id' => (string) $product_id,
 			'_wpnonce'   => $nonce ? wp_create_nonce( $action . '_' . $product_id ) : 'bad',
 		);
@@ -244,6 +245,73 @@ class ScreenActionsTest extends LifecycleTestCase {
 		$this->assertSame( 2, $this->count_rows( $p->get_id(), 'waiting' ) );
 		$this->assertSame( 0, $this->pending() );
 		$this->assertSame( array(), Log::recent( 10 ) );
+	}
+
+	public function test_the_views_line_filters_and_marks_the_current_view() {
+		$this->admin();
+		$sold = $this->simple( 'outofstock', 'Soldthing' );
+		$live = $this->simple( 'instock', 'Livething' );
+		$this->rows( $sold->get_id(), $sold->get_id(), 1 );
+		$this->rows( $live->get_id(), $live->get_id(), 1 );
+		$_GET = array( 'perfbis_view' => 'soldout' );
+		$html = $this->render();
+		$this->assertStringContainsString( 'In stock, fewer units than rows', $html );
+		$this->assertMatchesRegularExpression( '/class="current" aria-current="page">Sold out <span class="count">\(1\)/', $html );
+		$this->assertStringContainsString( 'Soldthing', $html );
+		$this->assertStringNotContainsString( 'Livething', $html );
+
+		$_GET = array( 'perfbis_view' => 'nonsense' );
+		$this->assertMatchesRegularExpression( '/class="current" aria-current="page">All <span class="count">\(2\)/', $this->render() );
+
+		$_GET = array( 'perfbis_view' => 'short' );
+		$this->assertStringContainsString( 'No products in this view.', $this->render() );
+	}
+
+	public function test_without_the_lookup_table_the_views_line_gives_way_to_a_notice() {
+		global $wpdb;
+		$this->admin();
+		$p = $this->simple( 'instock', 'Livething' );
+		$this->rows( $p->get_id(), $p->get_id(), 1 );
+		$lookup = $wpdb->prefix . 'wc_product_meta_lookup';
+		$wpdb->query( "RENAME TABLE {$lookup} TO {$lookup}_perfbis_tmp" ); // phpcs:ignore WordPress.DB -- a test.
+		try {
+			$html = $this->render();
+		} finally {
+			$wpdb->query( "RENAME TABLE {$lookup}_perfbis_tmp TO {$lookup}" ); // phpcs:ignore WordPress.DB -- a test.
+		}
+		$this->assertStringNotContainsString( 'subsubsub', $html );
+		$this->assertStringContainsString( 'The filter is not available.', $html );
+		$this->assertStringContainsString( 'Livething', $html );
+	}
+
+	public function test_send_now_returns_to_the_posted_view_and_an_editor_gets_403_with_a_view() {
+		$p = $this->simple( 'instock' );
+		$this->rows( $p->get_id(), $p->get_id(), 2 );
+		$this->admin();
+		$location = '';
+		add_filter(
+			'wp_redirect',
+			function ( $url ) use ( &$location ) {
+				$location = $url;
+				return $url;
+			},
+			1
+		);
+		$this->act( Screen::SEND_ACTION, $p->get_id(), true, array( 'perfbis_view' => 'short' ) );
+		$this->assertStringContainsString( 'perfbis_view=short', $location );
+
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		$_GET = array( 'perfbis_view' => 'soldout' );
+		$this->assertSame( 'die:403', $this->render_result() );
+	}
+
+	private function render_result(): string {
+		try {
+			$this->render();
+		} catch ( \RuntimeException $e ) {
+			return $e->getMessage();
+		}
+		return 'none';
 	}
 
 	public function test_empty_states() {
