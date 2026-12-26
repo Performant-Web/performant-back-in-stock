@@ -44,14 +44,15 @@ test.describe( 'Form on variations, classic template', () => {
 	test( 'with every variation sold out the form needs a choice, and submits', async ( { browser } ) => {
 		const context = await browser.newContext( { storageState: { cookies: [], origins: [] } } );
 		const page = await context.newPage();
-		await page.goto( allOut.link, { waitUntil: 'networkidle' } );
+		await page.goto( allOut.link );
 		const form = page.locator( '.perfbis-form' );
 		await expect( form ).toHaveCount( 0 );
 
+		await expect( page.locator( 'select#size' ) ).toBeEnabled();
 		await page.locator( 'select#size' ).selectOption( 'small' );
 		await expect( form ).toBeVisible();
 		const email = form.getByLabel( 'Email address' );
-		await email.fill( `variation-${ Date.now() }@example.com` );
+		await email.fill( 'variation@example.com' );
 		await expect( email ).not.toHaveValue( '' );
 		await form.getByRole( 'button', { name: 'Notify me' } ).click();
 
@@ -94,7 +95,7 @@ test.describe( 'Form in the block template', () => {
 		await page.goto( out.link );
 		const form = page.locator( '.perfbis-form' );
 		await expect( form ).toHaveCount( 1 );
-		await form.getByLabel( 'Email address' ).fill( `block-${ Date.now() }@example.com` );
+		await form.getByLabel( 'Email address' ).fill( 'block@example.com' );
 		await form.getByRole( 'button', { name: 'Notify me' } ).click();
 		await expect( page ).toHaveURL( /perfbis=thanks/ );
 		await expect( page.locator( '.perfbis-message[role="status"]' ) ).toHaveText( 'Thank you. We will email you once when it is back.' );
@@ -112,9 +113,10 @@ test.describe( 'Form in the block template', () => {
 	test( 'the variable product shows the form after choosing the sold-out variation', async ( { browser } ) => {
 		const context = await browser.newContext( { storageState: { cookies: [], origins: [] } } );
 		const page = await context.newPage();
-		await page.goto( variable.link, { waitUntil: 'networkidle' } );
+		await page.goto( variable.link );
 		const form = page.locator( '.perfbis-form' );
 		await expect( form ).toHaveCount( 0 );
+		await expect( page.locator( 'select#size' ) ).toBeEnabled();
 		await page.locator( 'select#size' ).selectOption( 'small' );
 		await expect( form ).toBeVisible();
 		await page.locator( 'select#size' ).selectOption( 'large' );
