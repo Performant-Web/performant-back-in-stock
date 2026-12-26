@@ -8,6 +8,7 @@
 namespace Performant\BackInStock\Tests;
 
 use Performant\BackInStock\Lifecycle;
+use Performant\BackInStock\Signups;
 
 require_once __DIR__ . '/LifecycleTestCase.php';
 
@@ -83,6 +84,115 @@ class LifecycleTest extends LifecycleTestCase {
 		$this->assertSame( 1, (int) get_option( 'perfbis_db_version' ) );
 		$this->assertNotFalse( get_option( 'perfbis_secret' ) );
 		$this->assertNotFalse( get_option( 'perfbis_settings' ) );
+	}
+
+	public function test_a_new_site_of_a_network_installs_on_its_first_request() {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Multisite only (the multisite run of bin/check).' );
+		}
+		$site = $this->new_site();
+		switch_to_blog( $site );
+		try {
+			$this->assertFalse( $this->table_exists() );
+			$this->assertFalse( get_option( 'perfbis_db_version' ) );
+
+			$this->first_request_on_site();
+			Lifecycle::maybe_upgrade();
+
+			$this->assertTrue( $this->table_exists() );
+			$this->assertSame( Lifecycle::DB_VERSION, (int) get_option( 'perfbis_db_version' ) );
+			$this->assertFalse( get_option( 'perfbis_settings' )['sending'] );
+			$this->assertSame( 64, strlen( (string) get_option( 'perfbis_secret' ) ) );
+			$this->assertSame( 1, $this->pending_actions() );
+		} finally {
+			$this->remove_site( $site );
+		}
+	}
+
+	public function test_a_second_request_on_a_new_site_makes_no_query_to_our_table() {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Multisite only (the multisite run of bin/check).' );
+		}
+		$site = $this->new_site();
+		switch_to_blog( $site );
+		try {
+			$this->first_request_on_site();
+			Lifecycle::maybe_upgrade();
+			$table   = Lifecycle::table_name();
+			$queries = 0;
+			$count   = static function ( $query ) use ( &$queries, $table ) {
+				if ( false !== strpos( $query, $table ) ) {
+					++$queries;
+				}
+				return $query;
+			};
+
+			add_filter( 'query', $count );
+			Lifecycle::maybe_upgrade();
+			remove_filter( 'query', $count );
+
+			$this->assertSame( 0, $queries );
+		} finally {
+			$this->remove_site( $site );
+		}
+	}
+
+	public function test_sites_of_a_network_keep_separate_rows_and_secrets() {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Multisite only (the multisite run of bin/check).' );
+		}
+		Lifecycle::activate();
+		$main_secret = get_option( 'perfbis_secret' );
+		$site        = $this->new_site();
+		switch_to_blog( $site );
+		try {
+			$this->first_request_on_site();
+			Lifecycle::maybe_upgrade();
+			Signups::add( 1, 0, 'shopper@example.test', 1 );
+			$this->assertSame( 1, $this->row_count() );
+			$new_secret = get_option( 'perfbis_secret' );
+		} finally {
+			$this->remove_site( $site );
+		}
+
+		$this->assertNotSame( $main_secret, $new_secret );
+		$this->assertSame( 0, $this->row_count() );
+	}
+
+	/**
+	 * Action Scheduler creates its own tables for a site on that site's first request, before our init
+	 * hook runs. A switched blog doesn't get that, so the test does it here.
+	 */
+	private function first_request_on_site(): void {
+		( new \ActionScheduler_StoreSchema() )->register_tables();
+	}
+
+	/**
+	 * Create a site of the network, with no install run yet.
+	 */
+	private function new_site(): int {
+		return (int) self::factory()->blog->create();
+	}
+
+	/**
+	 * Drop what the install created on the switched site (dbDelta commits, so the rollback can't),
+	 * then restore the blog and delete the site.
+	 *
+	 * @param int $site Site ID.
+	 */
+	private function remove_site( int $site ): void {
+		$this->clean_up();
+		restore_current_blog();
+		wp_delete_site( $site );
+	}
+
+	/**
+	 * Rows in our signups table on the current site.
+	 */
+	private function row_count(): int {
+		global $wpdb;
+		$table = Lifecycle::table_name();
+		return (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', $table ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- a test reading our own table.
 	}
 
 	/**
