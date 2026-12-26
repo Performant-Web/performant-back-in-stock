@@ -13,6 +13,8 @@ A shopper leaves an email on a sold-out product and gets one message when it is 
 
 Performant Back in Stock is in development and not yet released.
 
+On a sold-out product, a shopper leaves an email address in a form under the stock line. In a block theme, the form also shows on the single-product page, in the add-to-cart block.
+
 == Changelog ==
 
 = 0.1.0 =
@@ -21,6 +23,7 @@ Performant Back in Stock is in development and not yet released.
 * Activation creates the signups table, the default settings (sending off) and the site key, and schedules a daily expiry job; deactivation unschedules it; uninstall deletes the table, every option and the scheduled actions on every site, unless Keep data is set.
 * On a sold-out simple product in a classic theme, a form under the stock line takes an email address (pre-filled with a logged-in shopper's billing email) and shows the result after sending, without JavaScript and with no script or query of ours.
 * On a variable product, choosing a sold-out variation shows the same form in WooCommerce's availability message; an in-stock variation shows none.
+* On a block theme, the form also shows on a sold-out product's single-product page, in the add-to-cart block, once and never beside the classic form.
 * A "Back in stock" email in WooCommerce → Settings → Emails: subject, heading, additional content and type are editable, with the placeholders {product_name}, {product_link} and {site_title}. It goes to the shopper only (no Cc or Bcc), through WooCommerce's mailer, and its templates can be overridden by a theme.
 * A daily background job deletes back-in-stock requests older than 12 months, 1,000 at a time, and logs how many it removed; a request being sent right now is left for the sender.
 * The screen opens with a status header: red when messages fail three times in a row (with the mail error and a link to the Email Log if active), amber when WP-Cron has not run for 15 minutes while messages are due, grey when sending is off, green otherwise. Site Health → Info has a Performant Back in Stock section, and "Copy diagnostics" on the screen gives text for a support request, with no email addresses.
