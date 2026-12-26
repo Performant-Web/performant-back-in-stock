@@ -90,6 +90,21 @@ Public facts, from each plugin's wordpress.org listing and the WordPress.org plu
 | Works with Elementor | decide (SPEC §15 question 5) | §15 |
 | Translation ready | decide (SPEC §15 question 5) | §15 |
 
+**Parity rows for v0.2.** The rows above that say "later" or "decide" are settled here. The v0.1 rows are not reworded; these are the new rows. Each is marked **v0.2**.
+
+| Their free version | Ours (v0.2 / not in v0.2) | Where |
+| --- | --- | --- |
+| Grouped products | **v0.2**: one form for each sold-out child, under the group's table | F10 |
+| Subscription products and bundles | **v0.2**: the form and the one message for any product type on a list the store controls (a filter); which other plugins' types ship in the list is §15 question 8 | F11 |
+| Fair sending (only as many subscribers as units restocked) | **v0.2**: a setting, off by default; the oldest signups first | F12 |
+| Stock status filter on the subscribers list, including "in stock but below the notification threshold" | **v0.2**: a filter on our products table (sold out, in stock with rows waiting, in stock with fewer units than rows); we have no "notification threshold" | F13 |
+| Estimate stock arrival message | not in v0.2: it stores new text per product and changes uninstall (Decisions for Mike in the PR) | §7 |
+| Webhooks for subscription events | not in v0.2: it sends data off the site | §7 |
+| Quantity field support | not in v0.2: it adds a column to the table and migrates it | §7 |
+| Works with Elementor | not in v0.2: no fact about it in this file yet | §15 question 7 |
+| Translation ready | not a feature: it is a rule for every plugin (STANDARDS), checked by CI | §15 question 6 |
+| Subscription confirmation email (double opt-in) | not in v0.2: it is a second message (§6 rule 1) | §7 |
+
 ## 5. Search keywords
 
 | Field | Value |
@@ -142,6 +157,18 @@ The plugin does the whole job for one store, and all of it is free: no account, 
 - **A shopper-side cancel link.** It would need a signed link in an email we do not send before the message. The owner removes an address on request.
 - **Form for products on backorder.** They can be bought.
 - **CAPTCHA services.** They load another host's code on the front end.
+
+**Scope in v0.2.** Everything in the table above stays. Added, each marked **v0.2**:
+
+| Capability | In v0.2 |
+| --- | --- |
+| **v0.2** A form for each sold-out child on a grouped product's page | yes (F10) |
+| **v0.2** Other product types (the list is a filter; WooCommerce's own types by default) | yes (F11) |
+| **v0.2** Fair sending by units in stock: a setting, off by default, oldest signups first | yes (F12) |
+| **v0.2** Filter the products table by stock state | yes (F13) |
+| **v0.2** Estimate arrival message, webhooks, quantity field, double opt-in | no: held for Mike's decision (PR description of the v0.2 spec) |
+
+Still **not doing**, unchanged: coupons, popups, form designs, product tables in the email, a list of addresses, a REST API, a shopper-side cancel link, a form for backorder products, CAPTCHA services. The v0.1 reason for fair sending ("needs a rule for who is first") is answered by F12: the oldest signup first.
 
 ## 8. User flows and acceptance criteria
 
@@ -213,9 +240,49 @@ Code under `src/`, namespace `Performant\BackInStock`. Capability for our screen
 - [ ] Given the owner changes the button label (40 characters at most), then the form uses it.
 - [ ] Given the "Keep data" box, then §14 applies.
 
+### v0.2 flows
+
+v0.2 is done when every box below is ticked, and v0.1 still passes. No v0.2 flow changes a v0.1 flow when its setting is off or its page is not a grouped product.
+
+**F10 Grouped products. (v0.2)** Code: `Form\Grouped` (new, §9), `Form\Guard`.
+- [ ] Given sending is on and a grouped product has sold-out children, when its page is shown, then under the group's table there is one form for each sold-out child, each with the child's name, the email field, the consent line and the button; at most 10 forms (filter `perfbis_group_form_limit`).
+- [ ] Given a child that is in stock or on backorder, then it has no form.
+- [ ] Given every child is in stock, or the group has no children, then no markup, style or query of ours is on the page (the empty state).
+- [ ] Given a form of a child is posted, then F3 applies to the child's own ID (the row holds the child's ID and its `parent_id`); the signature is the child's, so it cannot be replayed on another child.
+- [ ] Given a child that is private or not published, then it has no form (the permission state).
+- [ ] Given more than 10 children are sold out, then the first 10 by the group's own order have forms and nothing else is shown.
+- [ ] Given a signed field that is stale or missing, then the error state of F3 applies ("Please try again").
+
+**F11 Other product types. (v0.2)** Code: `Form\Renderer`, `Form\Handler`.
+- [ ] Given a product whose type is on the list `perfbis_product_types` (default: the types WooCommerce itself registers that have a stock status of their own: simple and variation), when it is sold out, then F1 and F3 apply to it as to a simple product.
+- [ ] Given a type that is not on the list, then nothing of ours is on its page and the handler answers "This product is not sold out." (the error state).
+- [ ] Given a store adds a type to the list, then the product's return is noticed through the same WooCommerce stock-status hooks as F4; a type that does not fire them is covered by "Send now" (F6).
+- [ ] Given a type's own plugin is deactivated, then rows of that type stay waiting until they expire; nothing is sent for a product that cannot be loaded (the product-deleted edge case).
+- [ ] Given the list is empty or not an array, then the default list is used.
+
+**F12 Fair sending. (v0.2)** Code: `FairShare` (new, §9), `StockWatcher`, `Settings`.
+- [ ] Given the setting "Send only as many as units in stock" is off (the default), then F4 is unchanged.
+- [ ] Given it is on and a product with managed stock returns with 4 units and 10 rows are waiting, then the 4 oldest rows (by `consent_at`, then `id`) become due and 6 stay waiting.
+- [ ] Given it is on and stock is not managed, or the quantity is not a positive whole number, then every row becomes due as in F4 (nothing can be counted).
+- [ ] Given rows stay waiting while the product is in stock, then they are not sent until the product returns again from sold out; the screen shows them (F13) and the expiry of 12 months still applies.
+- [ ] Given a product that returns twice in a row, then the second return makes due only rows still waiting, up to the units in stock then.
+- [ ] Given "Send now" for a product (F5), then it follows the setting too, and the confirmation says how many will be sent and how many wait.
+- [ ] Given the setting is on, then the email's text is the same; it already says "It may sell out again."
+- [ ] Given a user without `manage_woocommerce` posts the setting, then it is refused (403).
+
+**F13 Filter the products table. (v0.2)** Code: `Admin\Products`, `Admin\Screen`.
+- [ ] Given the manager opens the screen, then above the table are the views "All", "Sold out", "In stock, rows waiting" and "In stock, fewer units than rows", each with its count; the default is "All".
+- [ ] Given a view is chosen, then the table lists only matching products, from WooCommerce's product lookup table (read only, one query), with no address anywhere.
+- [ ] Given a view has no products, then the table says so for that view (the empty state).
+- [ ] Given the lookup query fails, then the table shows the v0.1 table without a filter and a notice "The filter is not available" (the error state).
+- [ ] Given the view parameter is not one of the four, then "All" is used.
+- [ ] Given a user without `manage_woocommerce`, then the screen returns 403 as in F6.
+
 ## 9. Design
 
 - **Components** (13, one job each; CORE excluded): `Lifecycle` (activation, the table, migrations, uninstall), `Settings` (our settings and the sending switch), `Signups` (the table: insert, claim, release, delete, counts), `Form\Renderer` (the form on products and variations), `Form\Handler` (the POST to `admin-post.php`), `Form\Guard` (hidden field, signed field, limits), `StockWatcher` (stock-status listener), `Jobs` (`SendJob`, `ExpireJob` on CORE C5), `Mail\BackInStockEmail` (the `WC_Email` subclass and its templates), `Admin\Screen` (the screen and its table), `Status` (header, Site Health, diagnostics content), `Privacy` (exporter, eraser, privacy-policy text), `Cli`.
+- **Components added in v0.2** (2, **v0.2**, one job each; 15 in all): `Form\Grouped` (the forms for a grouped product's sold-out children; F10) and `FairShare` (how many waiting rows of a returned product become due, and which; F12). F11 and F13 use `Form\Renderer`, `Form\Handler` and `Admin\Products`.
+- **v0.2 data, hooks and map.** No new table, option or transient, and nothing new on uninstall: **v0.2** adds one key, `fair_sending` (on or off, default off), to `perfbis_settings` (still under the 800-byte autoload budget of §10). New filters: `perfbis_product_types`, `perfbis_group_form_limit`. No new action, no REST route. Map: `src/Form/Grouped.php` F10, guest and customer; `src/FairShare.php` F12 and F5, shop_manager; `src/Form/Renderer.php`, `src/Form/Handler.php` F11; `src/Admin/Products.php` F13, shop_manager and editor (403).
 - **CORE:** C1 (with WooCommerce requirement and the HPOS declaration), C2, C3, C5, C6, C8, C12, C13. C4 and C7 are not used.
 - **Data.**
 
@@ -266,6 +333,15 @@ Table `{prefix}perfbis_signups`: `id` BIGINT UNSIGNED auto-increment primary key
 | `ExpireJob` | 1,000 rows per batch or 20 seconds | job runner test |
 | Autoloaded options | `perfbis_settings` and `perfbis_db_version` under 800 bytes together | autoload test (STANDARDS §4.3) |
 
+**v0.2 budget lines.**
+
+| Context | Budget | How measured |
+| --- | --- | --- |
+| **v0.2** A grouped product page with sold-out children | +0 queries of ours (the children are loaded by WooCommerce); at most 10 forms; no script; the v0.1 inline CSS is reused, 2 KB or less | a test on the page |
+| **v0.2** A page of a product type on the list that is in stock | +0 queries, 0 bytes of ours | PR gate |
+| **v0.2** A stock change to `instock` with fair sending on | 2 queries of ours or fewer per product (one select of the oldest ids, limited to the units; one update); no email | a test on the status-change request |
+| **v0.2** Our screen with a view chosen | 8 queries of ours or fewer with 50,000 rows; under 300 ms (nightly) | large fixture |
+
 ## 11. Compatibility
 
 - Versions: `research/PRODUCTION_PROFILE.md` floors and matrix; WooCommerce the current release and the one before it.
@@ -297,6 +373,20 @@ Table `{prefix}perfbis_signups`: `id` BIGINT UNSIGNED auto-increment primary key
 | F6 | Playwright | the screen's counts, Send now, Remove all, the 403 |
 | §14 | upgrade, uninstall and multisite suites | as §14 |
 
+**v0.2 tests.**
+
+| Flow | Test (type, file) | Passes when |
+| --- | --- | --- |
+| F10 | Playwright `grouped.spec` | forms for sold-out children only, at most 10, none when all are in stock; a posted child form stores the child's ID |
+| F10, §6 5 | PHPUnit `GuardTest.php` | a child's signature is refused on another child |
+| F11 | PHPUnit `RendererTest.php`, `HandlerTest.php` | a type on the list gets the form and signup; a type off the list gets neither; a bad list falls back to the default |
+| F12 | PHPUnit `FairShareTest.php` | 10 waiting, 4 units: the 4 oldest become due; unmanaged stock: all; setting off: all |
+| F12, §6 1 | PHPUnit `SendJobTest.php` | rows left waiting by fair sending are sent once, at the next return, never twice |
+| F12, F9 | PHPUnit `SettingsTest.php` | the setting saves for `manage_woocommerce` and is refused for others |
+| F13 | Playwright `screen.spec` | each view lists the right products; empty view message; bad parameter gives "All"; 403 |
+| F13, §10 | PHPUnit with the large fixture | 8 queries or fewer |
+| v0.2, §6 3 | the leftover scanner | no new table, option, meta or address left after uninstall |
+
 Edge cases to test: an email with a plus sign, an internationalised address, a very long address (over 190 characters refused), a product deleted while rows wait (rows are deleted at the next run), a variation deleted, a product made private, stock set to in stock twice in a row, a bulk import of 5,000 products, WP-Cron disabled, an SMTP error, two simultaneous runs, a form posted with an old signature, a logged-in shopper whose billing email is empty, the owner switching sending off with rows due (rows wait; nothing is sent), uninstall with and without "Keep data", multisite.
 
 ## 13. Privacy, security and outside connections
@@ -322,6 +412,10 @@ Edge cases to test: an email with a plus sign, an internationalised address, a v
 3. **Variation messages and page caches.** Whether `woocommerce_available_variation` carries our form's signed field safely on a cached page (it is per-product and per-day). Resolved (F2): yes. The signature is per variation and per day, and the handler accepts today's and yesterday's, so a cached page's variation data works the next day and not two days later (`RendererTest`). The form's fields sit inside WooCommerce's own cart `<form>`, where a nested `<form>` is dropped, so they point at a small empty `<form id="perfbis-vform">` printed after the add-to-cart block by their `form` attribute.
 4. **Whether to add a double opt-in later.** It adds a second message and a state; decided from support threads after release, not now. The reviewer for the plugin owns it.
 5. **Five free features of the competitor's that §4 now lists** (webhooks, quantity field, stock-status filter, Elementor, translation ready). Decide for each whether it is v0.1, later or not doing. Not built.
+
+6. **Translation ready (v0.2).** Every string already uses the text domain (AGENTS.md; STANDARDS), so no feature is written. Open: whether the competitor's row means more than that (for example right-to-left layout of the form). Not known from what this file holds.
+7. **Elementor (v0.2).** This file holds no fact about how Elementor templates show a product's stock line, so no feature is written. Open: test the form on an Elementor single-product template once it is installed in the dev stack, and write a flow only if it fails.
+8. **Subscription and bundle product types (v0.2).** F11 gives a list and a filter but names no other plugin's types, because this file has no fact about them. Open: which types of the common subscription and bundle plugins have a stock status of their own and fire WooCommerce's stock-status hooks; test each in the dev stack, then add the ones that pass to the default list in a patch.
 
 ## 16. Sources
 
