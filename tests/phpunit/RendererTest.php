@@ -292,4 +292,44 @@ class RendererTest extends WP_UnitTestCase {
 		$this->assertTrue( Guard::signature_ok( $ids[0], Guard::signature( $ids[0], $today - 1 ) ) );
 		$this->assertFalse( Guard::signature_ok( $ids[0], Guard::signature( $ids[0], $today - 2 ) ) );
 	}
+
+	/**
+	 * Output of the add-to-cart-form block for the product, as the single-product block template prints it.
+	 *
+	 * @param WC_Product_Simple $product Product.
+	 */
+	private function block( WC_Product_Simple $product ): string {
+		$GLOBALS['post'] = get_post( $product->get_id() ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride -- the page's loop.
+		setup_postdata( $GLOBALS['post'] );
+		$GLOBALS['product'] = wc_get_product( $product->get_id() ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- WooCommerce's global.
+		return do_blocks( '<!-- wp:woocommerce/add-to-cart-form /-->' );
+	}
+
+	/**
+	 * SPEC §15 question 2: the render filter of the add-to-cart-form block places the form.
+	 */
+	public function test_form_in_block_template() {
+		Renderer::reset();
+		$html = $this->block( $this->simple() );
+		$this->assertSame( 1, substr_count( $html, 'class="perfbis-form"' ) );
+		$this->assertSame( 1, substr_count( $html, 'id="perfbis-css"' ) );
+
+		Renderer::reset();
+		$this->assertStringNotContainsString( 'perfbis', $this->block( $this->simple( 'instock' ) ) );
+	}
+
+	public function test_one_form_when_classic_hook_and_block_both_run() {
+		$product = $this->simple();
+		$html    = $this->block( $product );
+		ob_start();
+		do_action( 'woocommerce_single_product_summary' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- WooCommerce's hook.
+		$html .= ob_get_clean();
+		$this->assertSame( 1, substr_count( $html, 'class="perfbis-form"' ) );
+
+		Renderer::reset();
+		ob_start();
+		do_action( 'woocommerce_single_product_summary' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- WooCommerce's hook.
+		$html = ob_get_clean() . $this->block( $product );
+		$this->assertSame( 1, substr_count( $html, 'class="perfbis-form"' ) );
+	}
 }

@@ -17,6 +17,15 @@ export function useLabTheme(): string {
 	return `${ theme } ${ comingSoon }`;
 }
 
+/** Activate WordPress's current default block theme and open the store to guests; returns what to restore. */
+export function useBlockTheme(): string {
+	const theme = testsCli( 'wp option get stylesheet' ).trim();
+	const comingSoon = testsCli( 'wp option get woocommerce_coming_soon 2>/dev/null || true' ).trim();
+	testsCli( 'wp theme activate twentytwentyfive' );
+	testsCli( 'wp option update woocommerce_coming_soon no' );
+	return `${ theme } ${ comingSoon }`;
+}
+
 /** Put the previous theme and store mode back and remove the lab theme. */
 export function restoreTheme( previous: string ): void {
 	const [ theme, comingSoon ] = previous.split( ' ' );
@@ -27,6 +36,7 @@ export function restoreTheme( previous: string ): void {
 		testsCli( `wp option update woocommerce_coming_soon ${ comingSoon }` );
 	}
 	testsCli( `rm -rf wp-content/themes/${ THEME }` );
+	testsCli( `wp option delete theme_mods_${ THEME }` ); // the theme's own option, which uninstall checks do not expect.
 }
 
 /** Switch sending on or off (the form shows only when on, SPEC F1). */
