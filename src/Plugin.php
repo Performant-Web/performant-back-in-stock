@@ -40,6 +40,9 @@ final class Plugin {
 		Jobs\SendJob::register();
 		Jobs\ExpireJob::register();
 		Privacy::register();
+		if ( is_admin() && class_exists( 'WooCommerce' ) ) {
+			Admin\Screen::register();
+		}
 
 		add_filter( 'woocommerce_email_classes', array( self::class, 'add_email' ) );
 

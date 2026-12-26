@@ -8,7 +8,7 @@ const PLUGIN = 'performant-back-in-stock/performant-back-in-stock';
 
 type Entry = { key: string; label: string };
 
-const OURS: Entry[] = [];
+const OURS: Entry[] = [ { key: 'admin.php?page=wc-admin → admin.php?page=perfbis', label: 'Back in Stock' } ];
 
 async function menuSnapshot( page: Page ): Promise< Entry[] > {
 	await page.goto( '/wp-admin/index.php' );
