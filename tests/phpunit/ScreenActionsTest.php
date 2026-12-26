@@ -317,5 +317,17 @@ class ScreenActionsTest extends LifecycleTestCase {
 		$this->assertSame( 20, preg_match_all( '/data-perfbis-product="/', $html ) );
 		$this->assertStringContainsString( 'tablenav-pages', $html );
 		$this->assertLessThanOrEqual( 8, $ours, implode( "\n", $seen ) );
+
+		// Each view: the data half of the screen (the table's queries) stays inside the budget too.
+		foreach ( \Performant\BackInStock\Admin\Products::views() as $view ) {
+			wp_cache_flush();
+			wp_load_alloptions();
+			$ours = 0;
+			$seen = array();
+			add_filter( 'query', $count );
+			\Performant\BackInStock\Admin\Products::view( 1, 20, $view );
+			remove_filter( 'query', $count );
+			$this->assertLessThanOrEqual( 8, $ours, $view . ': ' . implode( "\n", $seen ) );
+		}
 	}
 }

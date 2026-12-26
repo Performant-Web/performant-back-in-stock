@@ -483,6 +483,92 @@ final class Signups {
 	}
 
 	/**
+	 * The grouped rows joined to WooCommerce's lookup table, as a subquery (SPEC F13). Read only.
+	 * "Waiting" for a view means rows in state waiting; the lookup has one row per product.
+	 */
+	private static function grouped_with_stock(): string {
+		global $wpdb;
+		return $wpdb->prepare(
+			"SELECT s.product_id, s.parent_id, COUNT(*) AS waiting, SUM(s.state = 'waiting') AS rows_waiting, MIN(s.consent_at) AS oldest, l.stock_status AS stock_status, l.stock_quantity AS stock_quantity FROM %i s LEFT JOIN %i l ON l.product_id = s.product_id GROUP BY s.product_id, s.parent_id, l.stock_status, l.stock_quantity", // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders
+			self::table(),
+			$wpdb->prefix . 'wc_product_meta_lookup'
+		);
+	}
+
+	/**
+	 * The condition each view puts on a grouped row (fixed strings, never user input).
+	 *
+	 * @param string $view all, soldout, instock or short.
+	 */
+	private static function view_condition( string $view ): string {
+		$conditions = array(
+			'all'     => '1=1',
+			'soldout' => "stock_status = 'outofstock'",
+			'instock' => "stock_status = 'instock' AND rows_waiting >= 1",
+			'short'   => "stock_status = 'instock' AND rows_waiting >= 1 AND stock_quantity IS NOT NULL AND stock_quantity < rows_waiting",
+		);
+		return $conditions[ $view ] ?? '1=1';
+	}
+
+	/**
+	 * One page of a stock view, in one query, in v0.1's order (SPEC F13). Never returns an address.
+	 *
+	 * @param string $view     all, soldout, instock or short.
+	 * @param int    $per_page Groups per page.
+	 * @param int    $page     Page, from 1.
+	 * @return array<int, array{product_id: int, parent_id: int, waiting: int, oldest: string}>|null Null when the query fails.
+	 */
+	public static function waiting_by_product_in_view( string $view, int $per_page, int $page ): ?array {
+		global $wpdb;
+		$suppressed = $wpdb->suppress_errors( true );
+		// The subquery is prepared already; the view condition is a fixed string and the limits are integers.
+		$sql    = 'SELECT product_id, parent_id, waiting, oldest FROM ( ' . self::grouped_with_stock() . ' ) AS perfbis_groups WHERE ' . self::view_condition( $view ) . ' ORDER BY waiting DESC, oldest ASC, product_id ASC LIMIT ' . max( 1, $per_page ) . ' OFFSET ' . ( max( 0, $page - 1 ) * max( 1, $per_page ) );
+		$rows   = $wpdb->get_results( $sql, ARRAY_A ); // phpcs:ignore WordPress.DB, PluginCheck.Security.DirectDB.UnescapedDBParameter -- our own table, the parts are prepared or fixed.
+		$failed = '' !== $wpdb->last_error;
+		$wpdb->suppress_errors( $suppressed );
+		if ( $failed || ! is_array( $rows ) ) {
+			return null;
+		}
+		return array_map(
+			static function ( $row ) {
+				return array(
+					'product_id' => (int) $row['product_id'],
+					'parent_id'  => (int) $row['parent_id'],
+					'waiting'    => (int) $row['waiting'],
+					'oldest'     => (string) $row['oldest'],
+				);
+			},
+			$rows
+		);
+	}
+
+	/**
+	 * The size of every view, in one query (SPEC F13); also the paging total.
+	 *
+	 * @return array{all: int, soldout: int, instock: int, short: int}|null Null when the query fails.
+	 */
+	public static function view_counts(): ?array {
+		global $wpdb;
+		$suppressed = $wpdb->suppress_errors( true );
+		$select     = 'SELECT COUNT(*) AS c_all';
+		foreach ( array( 'soldout', 'instock', 'short' ) as $view ) {
+			$select .= ', COALESCE(SUM(CASE WHEN ' . self::view_condition( $view ) . ' THEN 1 ELSE 0 END), 0) AS c_' . $view;
+		}
+		$row    = $wpdb->get_row( $select . ' FROM ( ' . self::grouped_with_stock() . ' ) AS perfbis_groups', ARRAY_A ); // phpcs:ignore WordPress.DB, PluginCheck.Security.DirectDB.UnescapedDBParameter -- our own table, the parts are prepared or fixed.
+		$failed = '' !== $wpdb->last_error;
+		$wpdb->suppress_errors( $suppressed );
+		if ( $failed || ! is_array( $row ) ) {
+			return null;
+		}
+		return array(
+			'all'     => (int) $row['c_all'],
+			'soldout' => (int) $row['c_soldout'],
+			'instock' => (int) $row['c_instock'],
+			'short'   => (int) $row['c_short'],
+		);
+	}
+
+	/**
 	 * Delete every row of a product, in one query, whatever its state (SPEC F6 "Remove all waiting").
 	 *
 	 * @param int $product_id Product or variation ID (the column's value).
