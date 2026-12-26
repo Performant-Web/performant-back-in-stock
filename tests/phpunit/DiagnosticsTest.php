@@ -37,6 +37,9 @@ class DiagnosticsTest extends LifecycleTestCase {
 		$this->assertStringContainsString( 'Waiting: 1', $text );
 		$this->assertStringContainsString( 'perfbis_send', $text );
 		$this->assertStringContainsString( 'perfbis_expire', $text );
+		$this->assertStringContainsString( 'Fair sending: off', $text );
+		\Performant\BackInStock\Settings::save( array( 'fair_sending' => true ) );
+		$this->assertStringContainsString( 'Fair sending: on', Status::diagnostics() );
 		$this->assertStringNotContainsString( '@', $text );
 		$this->assertStringNotContainsString( 'super-secret-key-value', $text );
 		$this->assertStringNotContainsString( 'Unique consent wording xyz', $text );

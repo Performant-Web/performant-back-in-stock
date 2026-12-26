@@ -103,6 +103,27 @@ class ScreenTest extends LifecycleTestCase {
 		$this->assertStringContainsString( 'perfbis_result=saved', $this->redirect );
 	}
 
+	public function test_fair_sending_is_off_by_default_and_saves_from_the_post() {
+		$this->admin();
+		$this->assertFalse( Settings::fair_sending() );
+		ob_start();
+		Screen::render();
+		$this->assertStringContainsString( 'id="perfbis-fair-sending"', ob_get_clean() );
+		$this->assertSame( 'redirect', $this->save( array( 'fair_sending' => '1' ) ) );
+		$this->assertTrue( Settings::fair_sending() );
+		$this->assertSame( 'redirect', $this->save( array( 'button_label' => 'Email me' ) ) );
+		$this->assertFalse( Settings::fair_sending() );
+	}
+
+	public function test_an_editor_or_a_bad_nonce_cannot_change_fair_sending() {
+		$this->login( 'editor' );
+		$this->assertSame( 'die:403', $this->save( array( 'fair_sending' => '1' ) ) );
+		$this->assertFalse( Settings::fair_sending() );
+		$this->admin();
+		$this->assertSame( 'die:403', $this->save( array( 'fair_sending' => '1' ), false ) );
+		$this->assertFalse( Settings::fair_sending() );
+	}
+
 	public function test_a_201_character_consent_line_stores_nothing() {
 		$this->admin();
 		$before = Settings::consent_line();

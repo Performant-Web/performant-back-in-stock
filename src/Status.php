@@ -164,14 +164,15 @@ final class Status {
 		$info['performant-back-in-stock'] = array(
 			'label'  => __( 'Performant Back in Stock', 'performant-back-in-stock' ),
 			'fields' => array(
-				'version'    => $field( __( 'Version', 'performant-back-in-stock' ), PERFBIS_VERSION ),
-				'sending'    => $field( __( 'Sending', 'performant-back-in-stock' ), Settings::sending_on() ? __( 'On', 'performant-back-in-stock' ) : __( 'Off', 'performant-back-in-stock' ) ),
-				'waiting'    => $field( __( 'Waiting', 'performant-back-in-stock' ), (string) $counts['waiting'] ),
-				'due'        => $field( __( 'Due', 'performant-back-in-stock' ), (string) $counts['due'] ),
-				'sent_30d'   => $field( __( 'Sent in 30 days', 'performant-back-in-stock' ), (string) $counts['sent_30d'] ),
-				'failed_30d' => $field( __( 'Failed in 30 days', 'performant-back-in-stock' ), (string) $counts['failed_30d'] ),
-				'last_run'   => $field( __( 'Last run', 'performant-back-in-stock' ), self::time( $state['last_run'] ?? 0 ) ),
-				'last_error' => $field( __( 'Last error', 'performant-back-in-stock' ), '' !== (string) ( $state['last_error'] ?? '' ) ? Log::scrub( (string) $state['last_error'] ) : __( 'None', 'performant-back-in-stock' ) ),
+				'version'      => $field( __( 'Version', 'performant-back-in-stock' ), PERFBIS_VERSION ),
+				'sending'      => $field( __( 'Sending', 'performant-back-in-stock' ), Settings::sending_on() ? __( 'On', 'performant-back-in-stock' ) : __( 'Off', 'performant-back-in-stock' ) ),
+				'fair_sending' => $field( __( 'Fair sending', 'performant-back-in-stock' ), Settings::fair_sending() ? __( 'On', 'performant-back-in-stock' ) : __( 'Off', 'performant-back-in-stock' ) ),
+				'waiting'      => $field( __( 'Waiting', 'performant-back-in-stock' ), (string) $counts['waiting'] ),
+				'due'          => $field( __( 'Due', 'performant-back-in-stock' ), (string) $counts['due'] ),
+				'sent_30d'     => $field( __( 'Sent in 30 days', 'performant-back-in-stock' ), (string) $counts['sent_30d'] ),
+				'failed_30d'   => $field( __( 'Failed in 30 days', 'performant-back-in-stock' ), (string) $counts['failed_30d'] ),
+				'last_run'     => $field( __( 'Last run', 'performant-back-in-stock' ), self::time( $state['last_run'] ?? 0 ) ),
+				'last_error'   => $field( __( 'Last error', 'performant-back-in-stock' ), '' !== (string) ( $state['last_error'] ?? '' ) ? Log::scrub( (string) $state['last_error'] ) : __( 'None', 'performant-back-in-stock' ) ),
 			),
 		);
 		return $info;
@@ -211,6 +212,7 @@ final class Status {
 			'',
 			'Status: ' . $header['level'] . ' - ' . $header['title'] . ( '' !== $header['cause'] ? ' (' . $header['cause'] . ')' : '' ),
 			'Sending: ' . ( Settings::sending_on() ? 'on' : 'off' ),
+			'Fair sending: ' . ( Settings::fair_sending() ? 'on' : 'off' ),
 			'Button label: ' . Settings::button_label(),
 			'Consent version: ' . Settings::consent_version(),
 			'DISABLE_WP_CRON: ' . ( self::cron_disabled() ? 'yes' : 'no' ),

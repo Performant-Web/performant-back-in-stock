@@ -128,6 +128,21 @@ final class Signups {
 	}
 
 	/**
+	 * How many of a product's rows are waiting, in one query. 0 when the table is missing.
+	 *
+	 * @param int $product_id Product or variation ID.
+	 */
+	public static function waiting_count( int $product_id ): int {
+		global $wpdb;
+		$suppressed = $wpdb->suppress_errors( true );
+		$count      = $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- our own table.
+			$wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE product_id = %d AND state = %s', self::table(), $product_id, 'waiting' )
+		);
+		$wpdb->suppress_errors( $suppressed );
+		return (int) $count;
+	}
+
+	/**
 	 * Make a product's oldest waiting rows due, at most $limit of them, in two queries.
 	 * Oldest is by consent time, then id. Rows already due or sending are left alone.
 	 *
