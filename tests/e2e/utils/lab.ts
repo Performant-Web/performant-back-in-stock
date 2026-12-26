@@ -1,0 +1,61 @@
+import { testsCli } from './debug-log';
+
+// The classic lab theme (tests/e2e/fixtures/themes/perfbis-lab-classic) and a sold-out simple product,
+// for the form's specs. Every command is built from constants or numbers, never from test input.
+const THEME = 'perfbis-lab-classic';
+const FIXTURE = `wp-content/plugins/performant-back-in-stock/tests/e2e/fixtures/themes/${ THEME }`;
+
+/**
+ * Copy and activate the lab theme, and open the store to guests (WooCommerce's "coming soon" mode hides
+ * product pages from them); returns what to restore afterwards.
+ */
+export function useLabTheme(): string {
+	const theme = testsCli( 'wp option get stylesheet' ).trim();
+	const comingSoon = testsCli( 'wp option get woocommerce_coming_soon 2>/dev/null || true' ).trim();
+	testsCli( `rm -rf wp-content/themes/${ THEME } && cp -r ${ FIXTURE } wp-content/themes/${ THEME } && wp theme activate ${ THEME }` );
+	testsCli( 'wp option update woocommerce_coming_soon no' );
+	return `${ theme } ${ comingSoon }`;
+}
+
+/** Put the previous theme and store mode back and remove the lab theme. */
+export function restoreTheme( previous: string ): void {
+	const [ theme, comingSoon ] = previous.split( ' ' );
+	if ( /^[a-z0-9_-]+$/i.test( theme ?? '' ) ) {
+		testsCli( `wp theme activate ${ theme }` );
+	}
+	if ( comingSoon === 'yes' || comingSoon === 'no' ) {
+		testsCli( `wp option update woocommerce_coming_soon ${ comingSoon }` );
+	}
+	testsCli( `rm -rf wp-content/themes/${ THEME }` );
+}
+
+/** Switch sending on or off (the form shows only when on, SPEC F1). */
+export function sending( on: boolean ): void {
+	testsCli( `wp eval '\\Performant\\BackInStock\\Settings::save( array( "sending" => ${ on ? 'true' : 'false' } ) );'` );
+}
+
+/** A published, sold-out simple product; returns its ID and permalink. */
+export function soldOutProduct( name: string ): { id: number; link: string } {
+	const safe = name.replace( /[^A-Za-z0-9 ]/g, '' );
+	const json = testsCli(
+		`wp eval '$p = new WC_Product_Simple(); $p->set_name( "${ safe }" ); $p->set_status( "publish" ); $p->set_manage_stock( false ); $p->set_stock_status( "outofstock" ); $p->save(); echo wp_json_encode( array( "id" => $p->get_id(), "link" => get_permalink( $p->get_id() ) ) );'`
+	);
+	return JSON.parse( json.trim().split( '\n' ).pop() ?? '{}' );
+}
+
+export function deleteProduct( id: number ): void {
+	testsCli( `wp post delete ${ Number( id ) } --force` );
+}
+
+/** Our rows for a product, as `wp db query` prints them (tab-separated, no header). */
+export function signupRows( id: number ): string[][] {
+	const table = testsCli( `wp eval 'echo \\Performant\\BackInStock\\Signups::table();'` ).trim();
+	const out = testsCli( `wp db query "SELECT product_id, consent_at FROM ${ table } WHERE product_id = ${ Number( id ) }" --skip-column-names` );
+	return out.split( '\n' ).filter( ( line ) => line.trim() ).map( ( line ) => line.split( '\t' ) );
+}
+
+/** Delete our rows for a product. */
+export function deleteRows( id: number ): void {
+	const table = testsCli( `wp eval 'echo \\Performant\\BackInStock\\Signups::table();'` ).trim();
+	testsCli( `wp db query "DELETE FROM ${ table } WHERE product_id = ${ Number( id ) }"` );
+}
