@@ -9,6 +9,7 @@ parameters:
 		- uninstall.php
 		- src
 	bootstrapFiles:
+		- tests/phpstan-stubs/woocommerce.php
 		- tests/phpstan-bootstrap.php
 	ignoreErrors:
 		# WooCommerce is a runtime requirement; we don't ship its stubs (no new dependency).
@@ -19,3 +20,4 @@ parameters:
 				- src/Form/Handler.php
 				- src/Form/Renderer.php
 				- src/StockWatcher.php
+				- src/Mail/BackInStockEmail.php

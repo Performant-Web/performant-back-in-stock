@@ -38,6 +38,8 @@ final class Plugin {
 
 		StockWatcher::register();
 
+		add_filter( 'woocommerce_email_classes', array( self::class, 'add_email' ) );
+
 		// The action fires only when WooCommerce is active, at its init, which comes after plugins_loaded.
 		add_action( 'before_woocommerce_init', array( self::class, 'declare_woocommerce_compatibility' ) );
 
@@ -45,6 +47,19 @@ final class Plugin {
 		 * Fires once the plugin has booted.
 		 */
 		do_action( 'perfbis_loaded' );
+	}
+
+	/**
+	 * Add the back-in-stock email to WooCommerce's (SPEC F5). Its file loads here, once WC_Email exists.
+	 * Keyed by its id, not its class: WooCommerce's settings section is the lower-cased key, which a
+	 * namespaced class name (with backslashes) would never match.
+	 *
+	 * @param array<string, \WC_Email> $emails WooCommerce's emails, by class name.
+	 * @return array<string, \WC_Email>
+	 */
+	public static function add_email( $emails ) {
+		$emails[ Mail\BackInStockEmail::ID ] = new Mail\BackInStockEmail();
+		return $emails;
 	}
 
 	/**
