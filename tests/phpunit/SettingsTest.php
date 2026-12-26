@@ -110,6 +110,27 @@ class SettingsTest extends WP_UnitTestCase {
 		$this->assertNotContains( $autoload, array( 'yes', 'on', 'auto-on', 'auto' ) );
 	}
 
+	public function test_the_default_button_label_is_not_stored_so_it_can_be_translated() {
+		$saved = Settings::save(
+			array(
+				'sending'      => true,
+				'button_label' => 'Notify me',
+			)
+		);
+		$this->assertTrue( $saved );
+		$this->assertSame( '', get_option( 'perfbis_settings' )['button_label'] );
+
+		$filter = static function ( $translation, $text, $domain ) {
+			return 'Notify me' === $text && 'performant-back-in-stock' === $domain ? 'Benachrichtigen' : $translation;
+		};
+		add_filter( 'gettext', $filter, 10, 3 );
+		$this->assertSame( 'Benachrichtigen', Settings::button_label() );
+
+		Settings::save( array( 'button_label' => 'Email me' ) );
+		$this->assertSame( 'Email me', Settings::button_label() );
+		remove_filter( 'gettext', $filter, 10 );
+	}
+
 	public function test_sending_switch_is_saved() {
 		Settings::save( array( 'sending' => true ) );
 		$this->assertTrue( Settings::sending_on() );
