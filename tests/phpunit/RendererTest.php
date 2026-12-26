@@ -93,15 +93,30 @@ class RendererTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( '<script', substr( $html, strpos( $html, 'perfbis' ) ) );
 	}
 
+	/**
+	 * Positive control: the sold-out product prints exactly one form. Without it, the negative checks below
+	 * would also pass with the renderer switched off.
+	 *
+	 * @param WC_Product_Simple $sold_out Sold-out product.
+	 */
+	private function assertFormPrinted( WC_Product_Simple $sold_out ): void {
+		$this->assertSame( 1, substr_count( $this->summary( $sold_out ), 'class="perfbis-form"' ) );
+	}
+
 	public function test_nothing_when_not_offerable() {
+		$sold_out = $this->simple();
+		$this->assertFormPrinted( $sold_out );
 		$this->assertStringNotContainsString( 'perfbis', $this->summary( $this->simple( 'instock' ) ) );
+
+		$this->assertFormPrinted( $sold_out );
 		$this->assertStringNotContainsString( 'perfbis', $this->summary( $this->simple( 'onbackorder' ) ) );
 
-		$sold_out = $this->simple();
+		$this->assertFormPrinted( $sold_out );
 		add_filter( 'perfbis_show_form', '__return_false' );
 		$this->assertStringNotContainsString( 'perfbis', $this->summary( $sold_out ) );
 		remove_filter( 'perfbis_show_form', '__return_false' );
 
+		$this->assertFormPrinted( $sold_out );
 		update_option( Settings::OPTION, array( 'sending' => false ) );
 		$this->assertStringNotContainsString( 'perfbis', $this->summary( $sold_out ) );
 	}
