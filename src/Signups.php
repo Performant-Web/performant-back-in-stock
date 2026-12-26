@@ -126,4 +126,158 @@ final class Signups {
 		$wpdb->suppress_errors( $suppressed );
 		return is_int( $changed ) ? $changed : 0;
 	}
+
+	/**
+	 * Release claims older than the cutoff back to due, in one query.
+	 *
+	 * @param int $older_than_seconds Age of a claim, in seconds.
+	 * @return int Rows released.
+	 */
+	public static function release_stale( int $older_than_seconds = 600 ): int {
+		global $wpdb;
+		$changed = $wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- our own table.
+			$wpdb->prepare(
+				'UPDATE %i SET state = %s, claimed_at = NULL WHERE state = %s AND claimed_at < %s',
+				self::table(),
+				'due',
+				'sending',
+				gmdate( 'Y-m-d H:i:s', time() - $older_than_seconds )
+			)
+		);
+		return is_int( $changed ) ? $changed : 0;
+	}
+
+	/**
+	 * Claim the oldest due row. The UPDATE succeeds for one caller only, so a row lost to another run
+	 * makes this look at the next one.
+	 *
+	 * @return array{id: int, product_id: int, parent_id: int, email: string, tries: int}|null
+	 */
+	public static function claim_next(): ?array {
+		global $wpdb;
+		for ( $attempt = 0; $attempt < 5; $attempt++ ) {
+			$now = gmdate( 'Y-m-d H:i:s' );
+			$row = $wpdb->get_row( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- our own table.
+				$wpdb->prepare(
+					'SELECT id, product_id, parent_id, email, tries FROM %i WHERE state = %s AND next_try_at <= %s ORDER BY next_try_at, id LIMIT 1',
+					self::table(),
+					'due',
+					$now
+				),
+				ARRAY_A
+			);
+			if ( ! is_array( $row ) ) {
+				return null;
+			}
+			$won = $wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- our own table.
+				$wpdb->prepare(
+					'UPDATE %i SET state = %s, claimed_at = %s WHERE id = %d AND state = %s',
+					self::table(),
+					'sending',
+					$now,
+					(int) $row['id'],
+					'due'
+				)
+			);
+			if ( 1 === $won ) {
+				return array(
+					'id'         => (int) $row['id'],
+					'product_id' => (int) $row['product_id'],
+					'parent_id'  => (int) $row['parent_id'],
+					'email'      => (string) $row['email'],
+					'tries'      => (int) $row['tries'],
+				);
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Delete a row.
+	 *
+	 * @param int $id Row ID.
+	 */
+	public static function delete( int $id ): void {
+		global $wpdb;
+		$wpdb->delete( self::table(), array( 'id' => $id ), array( '%d' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- our own table.
+	}
+
+	/**
+	 * Put a claimed row back to waiting (the product is out of stock again).
+	 *
+	 * @param int $id Row ID.
+	 */
+	public static function release( int $id ): void {
+		global $wpdb;
+		$wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- our own table.
+			$wpdb->prepare( 'UPDATE %i SET state = %s, claimed_at = NULL, next_try_at = NULL WHERE id = %d', self::table(), 'waiting', $id )
+		);
+	}
+
+	/**
+	 * A send failed: count it and try again later, or delete the row after the third failure.
+	 *
+	 * @param int $id Row ID.
+	 * @return bool True when the row will be tried again, false when it was deleted.
+	 */
+	public static function retry_later( int $id ): bool {
+		global $wpdb;
+		$tries = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT tries FROM %i WHERE id = %d', self::table(), $id ) ) + 1; // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- our own table.
+		if ( $tries >= 3 ) {
+			self::delete( $id );
+			return false;
+		}
+		$delay = 1 === $tries ? HOUR_IN_SECONDS : DAY_IN_SECONDS;
+		$wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- our own table.
+			$wpdb->prepare(
+				'UPDATE %i SET state = %s, claimed_at = NULL, tries = %d, next_try_at = %s WHERE id = %d',
+				self::table(),
+				'due',
+				$tries,
+				gmdate( 'Y-m-d H:i:s', time() + $delay ),
+				$id
+			)
+		);
+		return true;
+	}
+
+	/**
+	 * Rows to act on now, in one query: due rows, plus stale claims when asked.
+	 *
+	 * @param bool $with_stale Also count claims older than 10 minutes.
+	 */
+	public static function due_count( bool $with_stale = false ): int {
+		global $wpdb;
+		$now = gmdate( 'Y-m-d H:i:s' );
+		if ( $with_stale ) {
+			$count = $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- our own table.
+				$wpdb->prepare(
+					'SELECT COUNT(*) FROM %i WHERE ( state = %s AND next_try_at <= %s ) OR ( state = %s AND claimed_at < %s )',
+					self::table(),
+					'due',
+					$now,
+					'sending',
+					gmdate( 'Y-m-d H:i:s', time() - 600 )
+				)
+			);
+			return (int) $count;
+		}
+		$count = $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- our own table.
+			$wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE state = %s AND next_try_at <= %s', self::table(), 'due', $now )
+		);
+		return (int) $count;
+	}
+
+	/**
+	 * The earliest time a due row will be tried, when that is in the future.
+	 *
+	 * @return int|null Unix time.
+	 */
+	public static function next_try_time(): ?int {
+		global $wpdb;
+		$at = $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- our own table.
+			$wpdb->prepare( 'SELECT MIN(next_try_at) FROM %i WHERE state = %s AND next_try_at > %s', self::table(), 'due', gmdate( 'Y-m-d H:i:s' ) )
+		);
+		return $at ? (int) strtotime( $at . ' UTC' ) : null;
+	}
 }
