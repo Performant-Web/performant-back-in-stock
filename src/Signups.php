@@ -128,6 +128,40 @@ final class Signups {
 	}
 
 	/**
+	 * Make a product's oldest waiting rows due, at most $limit of them, in two queries.
+	 * Oldest is by consent time, then id. Rows already due or sending are left alone.
+	 *
+	 * @param int $product_id Product or variation ID (the column's value).
+	 * @param int $limit      Most rows to make due.
+	 * @return int Rows changed.
+	 */
+	public static function make_due_oldest( int $product_id, int $limit ): int {
+		global $wpdb;
+		if ( $limit < 1 ) {
+			return 0;
+		}
+		$suppressed = $wpdb->suppress_errors( true );
+		$ids        = $wpdb->get_col( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- our own table.
+			$wpdb->prepare(
+				'SELECT id FROM %i WHERE product_id = %d AND state = %s ORDER BY consent_at ASC, id ASC LIMIT %d',
+				self::table(),
+				$product_id,
+				'waiting',
+				$limit
+			)
+		);
+		$changed    = 0;
+		if ( is_array( $ids ) && $ids ) {
+			$marks   = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
+			$sql     = "UPDATE %i SET state = %s, next_try_at = %s WHERE state = %s AND id IN ($marks)"; // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- placeholders only.
+			$args    = array_merge( array( self::table(), 'due', current_time( 'mysql', true ), 'waiting' ), array_map( 'intval', $ids ) );
+			$changed = $wpdb->query( $wpdb->prepare( $sql, $args ) ); // phpcs:ignore WordPress.DB -- our own table; the placeholders are built above.
+		}
+		$wpdb->suppress_errors( $suppressed );
+		return is_int( $changed ) ? $changed : 0;
+	}
+
+	/**
 	 * Release claims older than the cutoff back to due, in one query.
 	 *
 	 * @param int $older_than_seconds Age of a claim, in seconds.

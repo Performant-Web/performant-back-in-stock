@@ -8,6 +8,7 @@
 namespace Performant\BackInStock\Tests;
 
 use Performant\BackInStock\Lifecycle;
+use Performant\BackInStock\Settings;
 use Performant\BackInStock\Signups;
 use Performant\BackInStock\StockWatcher;
 use WC_Product_Simple;
@@ -169,6 +170,7 @@ class StockWatcherTest extends LifecycleTestCase {
 			}
 			return $sql;
 		};
+		Settings::get(); // The first read of a missing option asks the database once.
 		foreach ( $ids as $id ) {
 			$product = wc_get_product( $id ); // Loaded before counting, as in an import.
 			add_filter( 'query', $count );
@@ -177,5 +179,39 @@ class StockWatcherTest extends LifecycleTestCase {
 		}
 		$this->assertLessThanOrEqual( 100, $ours );
 		$this->assertSame( 1, $this->pending() );
+	}
+
+	public function test_fair_sending_costs_two_queries_and_sends_nothing() {
+		update_option( 'perfbis_settings', array( 'fair_sending' => 1 ) );
+		$p = $this->simple();
+		$p->set_manage_stock( true );
+		$p->set_stock_quantity( 4 );
+		$p->save();
+		update_post_meta( $p->get_id(), '_stock_status', 'outofstock' ); // Saving 4 units made it instock; it is returning now.
+		$this->waiting( $p->get_id(), $p->get_id(), 10 );
+		$product = wc_get_product( $p->get_id() );
+		StockWatcher::schedule_send(); // The action is created once; the rest find it.
+		$ours  = 0;
+		$seen  = array();
+		$count = function ( $sql ) use ( &$ours, &$seen ) {
+			// Our two queries; Action Scheduler's own "is a run pending?" lookup is F4's and is not counted.
+			if ( str_contains( $sql, 'actionscheduler_' ) || str_contains( $sql, "post_type='scheduled-action'" ) ) {
+				return $sql;
+			}
+			foreach ( debug_backtrace( DEBUG_BACKTRACE_IGNORE_ARGS ) as $frame ) { // phpcs:ignore WordPress.PHP.DevelopmentFunctions
+				if ( isset( $frame['file'] ) && str_starts_with( $frame['file'], PERFBIS_DIR . '/src/' ) ) {
+					++$ours;
+					$seen[] = $sql;
+					break;
+				}
+			}
+			return $sql;
+		};
+		add_filter( 'query', $count );
+		do_action( 'woocommerce_product_set_stock_status', $p->get_id(), 'instock', $product ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- WooCommerce's hook.
+		remove_filter( 'query', $count );
+		$this->assertLessThanOrEqual( 2, $ours, implode( "\n", $seen ) );
+		$this->assertCount( 4, array_filter( $this->states( $p->get_id() ), fn( $s ) => 'due' === $s ) );
+		$this->assertSame( 0, $this->outbound );
 	}
 }
