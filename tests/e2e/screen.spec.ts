@@ -29,7 +29,8 @@ test.describe( 'Back in Stock screen', () => {
 		await switchBox.check();
 		await page.getByLabel( 'Button label' ).fill( 'Email me' );
 		await page.getByRole( 'button', { name: 'Save settings' } ).click();
-		await expect( page.locator( '.notice-success' ) ).toContainText( 'Settings saved.' );
+		// The status header (#46) is also a .notice-success, so name the save notice only.
+		await expect( page.locator( '.notice-success:not([data-perfbis-status])' ) ).toContainText( 'Settings saved.' );
 
 		const context = await browser.newContext( { storageState: { cookies: [], origins: [] } } );
 		const shopper = await context.newPage();
