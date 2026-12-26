@@ -55,7 +55,7 @@ Public facts, from each plugin's wordpress.org listing and the WordPress.org plu
 
 **Our angle in one sentence:** the back-in-stock email that is light and private: one form, one message, the address deleted when it is sent, and every send recorded where the owner can see it.
 
-**Parity with the closest competitor's free version** (Back In Stock Notifier for WooCommerce, listing read 2026-12-25; the description only, the plugin was not installed. The listing does not say which items are paid, so every row is read as "free"; §15 question 1).
+**Parity with the closest competitor's free version** (Back In Stock Notifier for WooCommerce 7.6.1: its readme's "Core features" list and its source, read 2026-12-26 from the WordPress.org zip. Its readme sells paid add-ons in a separate section, and the source has no licence check that gates a core feature, so every row below is read as "free". Not installed in the dev stack: the stack cannot reach WordPress.org, so the runtime check is still open; §15 question 1).
 
 | Their free version | Ours (v0.1 / later / not doing) | Where |
 | --- | --- | --- |
@@ -84,6 +84,11 @@ Public facts, from each plugin's wordpress.org listing and the WordPress.org plu
 | Estimate stock arrival message | later | §7 |
 | REST API | not doing: no route can ever list addresses | §7 |
 | Third-party inventory systems that write stock directly to the database | v0.1 to the extent WooCommerce's own stock-status hook fires; the "Send now" button covers the rest | F4, F6 |
+| Webhooks for subscription events | decide (SPEC §15 question 5) | §15 |
+| Quantity field support | decide (SPEC §15 question 5) | §15 |
+| Stock status filter on the subscribers list, including "in stock but below the notification threshold" | decide (SPEC §15 question 5) | §15 |
+| Works with Elementor | decide (SPEC §15 question 5) | §15 |
+| Translation ready | decide (SPEC §15 question 5) | §15 |
 
 ## 5. Search keywords
 
@@ -312,13 +317,15 @@ Edge cases to test: an email with a plus sign, an internationalised address, a v
 
 ## 15. Open questions
 
-1. **What the leading competitor's free version really includes.** The listing reads as one list without a free and paid split; the parity table treats every row as free. The developer rechecks by installing it before the form's issue is built; a difference changes only a row of §4.
+1. **What the leading competitor's free version really includes.** Partly resolved (2026-12-26): version 7.6.1's readme and source were read; every row of the §4 parity table is confirmed as free (none paid), and five free features were added to §4. Still open: the runtime check by installing it in the dev stack (blocked: the stack cannot reach WordPress.org), and the screenshot of its settings screen. A difference changes only a row of §4.
 2. **The block product template.** Whether a filter on the single-product block's add-to-cart output (or a small block of ours) is the stable way to place the form, on the current and previous WooCommerce. Resolved (milestone 2): the `render_block_woocommerce/add-to-cart-form` filter appends the simple product's form (a per-request flag keeps it to one form when the classic hook also runs); variations need nothing new, as the block uses `woocommerce_available_variation`. No block of ours. Tested on WooCommerce 11.4.1 (the previous release is not yet tested here).
 3. **Variation messages and page caches.** Whether `woocommerce_available_variation` carries our form's signed field safely on a cached page (it is per-product and per-day). Resolved (F2): yes. The signature is per variation and per day, and the handler accepts today's and yesterday's, so a cached page's variation data works the next day and not two days later (`RendererTest`). The form's fields sit inside WooCommerce's own cart `<form>`, where a nested `<form>` is dropped, so they point at a small empty `<form id="perfbis-vform">` printed after the add-to-cart block by their `form` attribute.
 4. **Whether to add a double opt-in later.** It adds a second message and a state; decided from support threads after release, not now. The reviewer for the plugin owns it.
+5. **Five free features of the competitor's that §4 now lists** (webhooks, quantity field, stock-status filter, Elementor, translation ready). Decide for each whether it is v0.1, later or not doing. Not built.
 
 ## 16. Sources
 
 - WordPress.org plugin API and listings of the five plugins in §4, read 2026-12-25 (`https://api.wordpress.org/plugins/info/1.0/<slug>.json`; the first plugin's description read in full).
 - 1★ review topics linked in §3, read 2026-12-25.
+- Back In Stock Notifier for WooCommerce 7.6.1: `readme.txt` and source from `https://downloads.wordpress.org/plugin/back-in-stock-notifier-for-woocommerce.zip`, read 2026-12-26.
 - Factory `research/performant-back-in-stock.md`, `research/PRODUCTION_PROFILE.md`, STANDARDS.md, CORE.md.
