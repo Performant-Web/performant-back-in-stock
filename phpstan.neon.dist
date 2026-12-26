@@ -22,7 +22,10 @@ parameters:
 				- src/StockWatcher.php
 				- src/Mail/BackInStockEmail.php
 				- src/Jobs/SendJob.php
+				- src/Admin/Products.php
 		-
 			identifier: function.notFound
 			paths:
 				- src/Jobs/SendJob.php
+				- src/Admin/Products.php
+				- src/Admin/Screen.php

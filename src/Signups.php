@@ -345,4 +345,74 @@ final class Signups {
 		$wpdb->suppress_errors( $suppressed );
 		return is_int( $deleted ) ? $deleted : 0;
 	}
+
+	/**
+	 * One page of the products people wait for, in one grouped query (SPEC F6). Every state counts:
+	 * a due or sending row is still someone waiting. Never returns an address.
+	 *
+	 * @param int $per_page Groups per page.
+	 * @param int $page     Page, from 1.
+	 * @return array<int, array{product_id: int, parent_id: int, waiting: int, oldest: string}>|null Null when the query fails (no table).
+	 */
+	public static function waiting_by_product( int $per_page, int $page ): ?array {
+		global $wpdb;
+		$suppressed = $wpdb->suppress_errors( true );
+		$rows       = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- our own table, a live read.
+			$wpdb->prepare(
+				'SELECT product_id, parent_id, COUNT(*) AS waiting, MIN(consent_at) AS oldest FROM %i GROUP BY product_id, parent_id ORDER BY waiting DESC, oldest ASC, product_id ASC LIMIT %d OFFSET %d',
+				self::table(),
+				$per_page,
+				max( 0, $page - 1 ) * $per_page
+			),
+			ARRAY_A
+		);
+		$failed     = '' !== $wpdb->last_error;
+		$wpdb->suppress_errors( $suppressed );
+		if ( $failed || ! is_array( $rows ) ) {
+			return null;
+		}
+		return array_map(
+			static function ( $row ) {
+				return array(
+					'product_id' => (int) $row['product_id'],
+					'parent_id'  => (int) $row['parent_id'],
+					'waiting'    => (int) $row['waiting'],
+					'oldest'     => (string) $row['oldest'],
+				);
+			},
+			$rows
+		);
+	}
+
+	/**
+	 * How many product groups have rows, for paging (SPEC F6).
+	 *
+	 * @return int Groups, or -1 when the query fails (no table).
+	 */
+	public static function product_groups(): int {
+		global $wpdb;
+		$suppressed = $wpdb->suppress_errors( true );
+		$count      = $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- our own table, a live count.
+			$wpdb->prepare( 'SELECT COUNT(*) FROM ( SELECT 1 FROM %i GROUP BY product_id, parent_id ) AS perfbis_groups', self::table() )
+		);
+		$failed     = '' !== $wpdb->last_error;
+		$wpdb->suppress_errors( $suppressed );
+		return $failed || null === $count ? -1 : (int) $count;
+	}
+
+	/**
+	 * Delete every row of a product, in one query, whatever its state (SPEC F6 "Remove all waiting").
+	 *
+	 * @param int $product_id Product or variation ID (the column's value).
+	 * @return int Rows deleted.
+	 */
+	public static function delete_for_product( int $product_id ): int {
+		global $wpdb;
+		$suppressed = $wpdb->suppress_errors( true );
+		$deleted    = $wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- our own table.
+			$wpdb->prepare( 'DELETE FROM %i WHERE product_id = %d', self::table(), $product_id )
+		);
+		$wpdb->suppress_errors( $suppressed );
+		return is_int( $deleted ) ? $deleted : 0;
+	}
 }

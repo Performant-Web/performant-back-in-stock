@@ -130,4 +130,37 @@ class SignupsTest extends LifecycleTestCase {
 		$this->assertSame( 'due', $states['7'] );
 		$this->assertSame( 'waiting', $states['8'] );
 	}
+
+	public function test_waiting_by_product_groups_pages_and_never_returns_an_address() {
+		Signups::add( 1, 1, 'a@example.com', 1 );
+		Signups::add( 1, 1, 'b@example.com', 1 );
+		Signups::add( 3, 2, 'a@example.com', 1 );
+		Signups::add( 4, 4, 'c@example.com', 1 );
+		Signups::add( 4, 4, 'd@example.com', 1 );
+		Signups::add( 4, 4, 'e@example.com', 1 );
+		$this->assertSame( 3, Signups::product_groups() );
+		$first = Signups::waiting_by_product( 2, 1 );
+		$this->assertSame( array( 4, 1 ), array_column( $first, 'product_id' ) );
+		$this->assertSame( array( 3, 2 ), array_column( $first, 'waiting' ) );
+		$second = Signups::waiting_by_product( 2, 2 );
+		$this->assertSame( array( 3 ), array_column( $second, 'product_id' ) );
+		$this->assertSame( 2, $second[0]['parent_id'] );
+		$this->assertStringNotContainsString( '@', wp_json_encode( array( $first, $second ) ) );
+	}
+
+	public function test_a_missing_table_reads_as_failed() {
+		global $wpdb;
+		$wpdb->query( 'DROP TABLE IF EXISTS ' . Signups::table() ); // phpcs:ignore WordPress.DB -- a test.
+		$this->assertSame( -1, Signups::product_groups() );
+		$this->assertNull( Signups::waiting_by_product( 20, 1 ) );
+	}
+
+	public function test_delete_for_product_removes_every_state_of_that_product_only() {
+		Signups::add( 1, 1, 'a@example.com', 1 );
+		Signups::add( 1, 1, 'b@example.com', 1 );
+		Signups::add( 2, 2, 'a@example.com', 1 );
+		Signups::make_due( 1 );
+		$this->assertSame( 2, Signups::delete_for_product( 1 ) );
+		$this->assertSame( array( '2' ), array_column( $this->rows(), 'product_id' ) );
+	}
 }

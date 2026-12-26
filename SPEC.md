@@ -243,7 +243,7 @@ Table `{prefix}perfbis_signups`: `id` BIGINT UNSIGNED auto-increment primary key
 | `src/StockWatcher.php` | F4 | shop_manager |
 | `src/Jobs/*` | F4, F5 | shop_manager |
 | `src/Mail/BackInStockEmail.php` | F5 | customer |
-| `src/Admin/Screen.php` | F6 | shop_manager, editor (403) |
+| `src/Admin/Screen.php`, `src/Admin/Products.php` (the products table's rows) | F6 | shop_manager, editor (403) |
 | `src/Status.php` | F6, F8 | administrator |
 | `src/Privacy.php` | F7 | administrator |
 | `src/Cli.php` | F5, F8 | administrator |
