@@ -16,27 +16,54 @@ use Performant\BackInStock\Signups;
 final class Products {
 
 	/**
-	 * One page of the table, or `missing` when the requests table cannot be read.
+	 * The four view names, in the order the screen lists them.
 	 *
-	 * @param int $page     Page, from 1.
-	 * @param int $per_page Rows per page.
-	 * @return array{missing: bool, total: int, pages: int, page: int, rows: array<int, array<string, mixed>>}
+	 * @return string[]
 	 */
-	public static function view( int $page, int $per_page ): array {
-		$view  = array(
-			'missing' => true,
-			'total'   => 0,
-			'pages'   => 0,
-			'page'    => $page,
-			'rows'    => array(),
+	public static function views(): array {
+		return array( 'all', 'soldout', 'instock', 'short' );
+	}
+
+	/**
+	 * One page of the table for a view, or `missing` when the requests table cannot be read.
+	 * An unknown view is "all". When the lookup table cannot be read, v0.1's listing is used and
+	 * `filtered` is false (SPEC F13).
+	 *
+	 * @param int    $page     Page, from 1.
+	 * @param int    $per_page Rows per page.
+	 * @param string $view     A view name.
+	 * @return array{missing: bool, total: int, pages: int, page: int, view: string, counts: array<string, int>|null, filtered: bool, rows: array<int, array<string, mixed>>}
+	 */
+	public static function view( int $page, int $per_page, string $view = 'all' ): array {
+		$view   = in_array( $view, self::views(), true ) ? $view : 'all';
+		$result = array(
+			'missing'  => true,
+			'total'    => 0,
+			'pages'    => 0,
+			'page'     => $page,
+			'view'     => $view,
+			'counts'   => null,
+			'filtered' => false,
+			'rows'     => array(),
 		);
-		$total = Signups::product_groups();
-		if ( $total < 0 ) {
-			return $view;
+		$counts = Signups::view_counts();
+		$groups = null;
+		if ( null !== $counts ) {
+			$total  = $counts[ $view ];
+			$groups = $total > 0 ? Signups::waiting_by_product_in_view( $view, $per_page, $page ) : array();
 		}
-		$groups = $total > 0 ? Signups::waiting_by_product( $per_page, $page ) : array();
 		if ( null === $groups ) {
-			return $view;
+			// The lookup table (or our own) could not be read: v0.1's two queries.
+			$counts = null;
+			$view   = 'all';
+			$total  = Signups::product_groups();
+			if ( $total < 0 ) {
+				return $result;
+			}
+			$groups = $total > 0 ? Signups::waiting_by_product( $per_page, $page ) : array();
+			if ( null === $groups ) {
+				return $result;
+			}
 		}
 		$ids = array();
 		foreach ( $groups as $group ) {
@@ -48,11 +75,14 @@ final class Products {
 			// One query for the posts and one for their meta, for the whole page.
 			_prime_post_caches( $ids, false, true );
 		}
-		$view['missing'] = false;
-		$view['total']   = $total;
-		$view['pages']   = (int) ceil( $total / max( 1, $per_page ) );
-		$view['rows']    = array_map( array( self::class, 'row' ), $groups );
-		return $view;
+		$result['missing']  = false;
+		$result['view']     = $view;
+		$result['counts']   = $counts;
+		$result['filtered'] = null !== $counts;
+		$result['total']    = $total;
+		$result['pages']    = (int) ceil( $total / max( 1, $per_page ) );
+		$result['rows']     = array_map( array( self::class, 'row' ), $groups );
+		return $result;
 	}
 
 	/**
