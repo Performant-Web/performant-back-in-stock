@@ -38,6 +38,7 @@ final class Plugin {
 
 		StockWatcher::register();
 		Jobs\SendJob::register();
+		Jobs\ExpireJob::register();
 		Privacy::register();
 
 		add_filter( 'woocommerce_email_classes', array( self::class, 'add_email' ) );
