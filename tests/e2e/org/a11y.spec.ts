@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 import { testsCli } from '../utils/debug-log';
-import { deleteProduct, deleteRows, restoreTheme, sending, signupRows, soldOutProduct, useLabTheme } from '../utils/lab';
+import { deleteProduct, deleteRows, groupedProduct, restoreTheme, sending, signupRows, soldOutProduct, useLabTheme } from '../utils/lab';
 import { setPluginStatus } from '../utils/main-flow';
 
 // Org pain suite, accessibility (QUALITY §3, SPEC F1, F6): axe-core on each of our screens, failing on any
@@ -51,11 +51,13 @@ function setStock( id: number, status: 'instock' | 'outofstock' ): void {
 test.describe( 'Org pain suite: accessibility', () => {
 	let previousTheme = '';
 	let product = { id: 0, link: '' };
+	let group = { id: 0, link: '', children: [] as number[] };
 
 	test.beforeAll( async ( { requestUtils } ) => {
 		await setPluginStatus( requestUtils, 'active' );
 		previousTheme = useLabTheme();
 		product = soldOutProduct( 'Accessibility spec mug' );
+		group = groupedProduct( 'Accessibility spec group', [ 'outofstock', 'outofstock' ] );
 	} );
 
 	test.beforeEach( () => {
@@ -68,6 +70,11 @@ test.describe( 'Org pain suite: accessibility', () => {
 	test.afterAll( () => {
 		deleteRows( product.id );
 		deleteProduct( product.id );
+		for ( const child of group.children ) {
+			deleteRows( child );
+			deleteProduct( child );
+		}
+		deleteProduct( group.id );
 		sending( false );
 		testsCli( `wp eval '\\Performant\\BackInStock\\Settings::save( array( "button_label" => "Notify me" ) );'` );
 		restoreTheme( previousTheme );
@@ -99,5 +106,21 @@ test.describe( 'Org pain suite: accessibility', () => {
 		await expect( shopper.locator( '.perfbis-form' ).getByRole( 'button', { name: 'Notify me' } ) ).toBeVisible();
 		await expectAccessible( shopper, 'shopper-form', FORM_REGION );
 		await context.close();
+	} );
+
+	test( 'a grouped product with two sold-out children', async ( { browser } ) => {
+		sending( true );
+		const context = await browser.newContext( { storageState: { cookies: [], origins: [] } } );
+		const shopper = await context.newPage();
+		await shopper.goto( group.link );
+		await expect( shopper.locator( '.perfbis-grouped' ).locator( '.perfbis-form' ) ).toHaveCount( 2 );
+		await expectAccessible( shopper, 'grouped-product', [ '.perfbis-grouped' ] );
+		await context.close();
+	} );
+
+	test( 'the screen with the fair sending row and the views line', async ( { admin, page } ) => {
+		await admin.visitAdminPage( 'admin.php', 'page=perfbis' );
+		await expect( page.getByText( 'Fair sending' ).first() ).toBeVisible();
+		await expectAccessible( page, 'screen-fair-sending-and-views', ADMIN_REGION );
 	} );
 } );
