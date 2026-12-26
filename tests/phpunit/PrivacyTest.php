@@ -103,23 +103,19 @@ class PrivacyTest extends LifecycleTestCase {
 	}
 
 	public function test_registers_with_wordpress_tools() {
-		$this->assertArrayHasKey( 'performant-back-in-stock', apply_filters( 'wp_privacy_personal_data_exporters', array() ) );
-		$this->assertArrayHasKey( 'performant-back-in-stock', apply_filters( 'wp_privacy_personal_data_erasers', array() ) );
+		$this->assertArrayHasKey( 'performant-back-in-stock', apply_filters( 'wp_privacy_personal_data_exporters', array() ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress's hook.
+		$this->assertArrayHasKey( 'performant-back-in-stock', apply_filters( 'wp_privacy_personal_data_erasers', array() ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress's hook.
 	}
 
 	public function test_policy_text_is_suggested() {
 		require_once ABSPATH . 'wp-admin/includes/misc.php';
 		require_once ABSPATH . 'wp-admin/includes/class-wp-privacy-policy-content.php';
 		$this->assertSame( 10, has_action( 'admin_init', array( Privacy::class, 'add_policy_text' ) ) );
-		// wp_add_privacy_policy_content() wants the admin, after admin_init; firing every admin_init callback would test other plugins.
+		// wp_add_privacy_policy_content() wants the admin, during admin_init; only ours runs, so other plugins' callbacks stay out of it.
 		set_current_screen( 'privacy' );
-		$fired = $GLOBALS['wp_actions']['admin_init'] ?? null;
-		$GLOBALS['wp_actions']['admin_init'] = 1;
-		Privacy::add_policy_text();
-		$GLOBALS['wp_actions']['admin_init'] = $fired;
-		if ( null === $fired ) {
-			unset( $GLOBALS['wp_actions']['admin_init'] );
-		}
+		remove_all_actions( 'admin_init' );
+		add_action( 'admin_init', array( Privacy::class, 'add_policy_text' ) );
+		do_action( 'admin_init' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress's hook.
 		set_current_screen( 'front' );
 		$found = false;
 		foreach ( \WP_Privacy_Policy_Content::get_suggested_policy_text() as $entry ) {
