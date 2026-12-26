@@ -40,6 +40,7 @@ final class Plugin {
 		Jobs\SendJob::register();
 		Jobs\ExpireJob::register();
 		Privacy::register();
+		Status::register();
 		if ( is_admin() && class_exists( 'WooCommerce' ) ) {
 			Admin\Screen::register();
 		}

@@ -269,6 +269,39 @@ final class Signups {
 	}
 
 	/**
+	 * Row counts by state, in one query.
+	 *
+	 * @return array<string, int>|null State => rows; null when the query fails (no table).
+	 */
+	public static function state_counts(): ?array {
+		global $wpdb;
+		$suppressed = $wpdb->suppress_errors( true );
+		$rows       = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- our own table, a live count.
+			$wpdb->prepare( 'SELECT state, COUNT(*) AS n FROM %i GROUP BY state', self::table() ),
+			ARRAY_A
+		);
+		$failed     = '' !== $wpdb->last_error;
+		$wpdb->suppress_errors( $suppressed );
+		if ( $failed || ! is_array( $rows ) ) {
+			return null;
+		}
+		return array_map( 'intval', array_column( $rows, 'n', 'state' ) );
+	}
+
+	/**
+	 * Due rows whose time came more than the given seconds ago.
+	 *
+	 * @param int $seconds Age in seconds.
+	 */
+	public static function overdue_count( int $seconds ): int {
+		global $wpdb;
+		$count = $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- our own table.
+			$wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE state = %s AND next_try_at < %s', self::table(), 'due', gmdate( 'Y-m-d H:i:s', time() - $seconds ) )
+		);
+		return (int) $count;
+	}
+
+	/**
 	 * The earliest time a due row will be tried, when that is in the future.
 	 *
 	 * @return int|null Unix time.

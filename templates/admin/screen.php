@@ -9,6 +9,7 @@
  * @var array{type: string, message: string}                            $notice   Notice after a save or an action.
  * @var array<string, mixed>                                            $products The waiting-products table's page.
  * @var array<int, array<string, mixed>>                                $results  The newest log entries.
+ * @var array<string, mixed>                                            $status   The status header (Status::header()).
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -20,7 +21,7 @@ defined( 'ABSPATH' ) || exit;
 		<div class="notice notice-<?php echo esc_attr( $notice['type'] ); ?>"><p><?php echo esc_html( $notice['message'] ); ?></p></div>
 	<?php endif; ?>
 
-	<div data-perfbis-status></div>
+	<?php require __DIR__ . '/status.php'; ?>
 
 	<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 		<input type="hidden" name="action" value="<?php echo esc_attr( \Performant\BackInStock\Admin\Screen::ACTION ); ?>">
@@ -64,4 +65,6 @@ defined( 'ABSPATH' ) || exit;
 	</form>
 
 	<?php require __DIR__ . '/products.php'; ?>
+
+	<?php require __DIR__ . '/diagnostics.php'; ?>
 </div>
