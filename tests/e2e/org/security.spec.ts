@@ -10,7 +10,9 @@ import { setPluginStatus } from '../utils/main-flow';
 // own nonce for an action (`nonce_for`).
 const REST: string[] = [];
 const AJAX: string[] = [];
-const ADMIN_POST: string[] = [];
+// perfbis_signup takes no nonce on purpose (a cached page would hold a stale one; SPEC §9). perfbis_save_settings
+// refuses without the capability or nonce: PHPUnit ScreenTest.
+const ADMIN_POST: string[] = [ 'admin_post_nopriv_perfbis_signup', 'admin_post_perfbis_save_settings', 'admin_post_perfbis_signup' ];
 
 type Probe = { ajax: string[]; admin_post: string[]; rest: string[]; nonce: string };
 

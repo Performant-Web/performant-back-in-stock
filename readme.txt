@@ -24,3 +24,4 @@ Performant Back in Stock is in development and not yet released.
 * A daily background job deletes back-in-stock requests older than 12 months, 1,000 at a time, and logs how many it removed; a request being sent right now is left for the sender.
 * A background job sends the restock message: up to 20 per run, one run a minute while messages are due, each product re-checked for stock first, a failed message tried again after an hour and after a day, then dropped. Stuck sends are released after 10 minutes. The log keeps counts and reasons for 30 days, never an address.
 * Tools → Export Personal Data lists an address's back-in-stock requests (product, time, consent line shown); Tools → Erase Personal Data deletes them; the privacy-policy guide carries suggested text on what is stored, why and when it is deleted.
+* WooCommerce → Back in Stock: the sending switch (off on a new install), the consent line, the button label and Keep data.
