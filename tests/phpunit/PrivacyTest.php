@@ -95,6 +95,9 @@ class PrivacyTest extends LifecycleTestCase {
 		$this->assertSame( array(), $result['messages'] );
 		$this->assertTrue( $result['done'] );
 		$this->assertSame( 1, $this->count_rows() );
+		$entry = \Performant\BackInStock\Jobs\Log::recent( 1 )[0];
+		$this->assertSame( 'removed', $entry['event'] );
+		$this->assertSame( 2, $entry['count'] );
 
 		$this->assertFalse( Privacy::erase( 'shopper@example.com', 1 )['items_removed'] );
 	}

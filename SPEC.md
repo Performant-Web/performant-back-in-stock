@@ -210,7 +210,7 @@ Code under `src/`, namespace `Performant\BackInStock`. Capability for our screen
 
 ## 9. Design
 
-- **Components** (13, one job each; CORE excluded): `Lifecycle` (activation, the table, migrations, uninstall, privacy-policy text), `Settings` (our settings and the sending switch), `Signups` (the table: insert, claim, release, delete, counts), `Form\Renderer` (the form on products and variations), `Form\Handler` (the POST to `admin-post.php`), `Form\Guard` (hidden field, signed field, limits), `StockWatcher` (stock-status listener), `Jobs` (`SendJob`, `ExpireJob` on CORE C5), `Mail\BackInStockEmail` (the `WC_Email` subclass and its templates), `Admin\Screen` (the screen and its table), `Status` (header, Site Health, diagnostics content), `Privacy` (exporter, eraser), `Cli`.
+- **Components** (13, one job each; CORE excluded): `Lifecycle` (activation, the table, migrations, uninstall), `Settings` (our settings and the sending switch), `Signups` (the table: insert, claim, release, delete, counts), `Form\Renderer` (the form on products and variations), `Form\Handler` (the POST to `admin-post.php`), `Form\Guard` (hidden field, signed field, limits), `StockWatcher` (stock-status listener), `Jobs` (`SendJob`, `ExpireJob` on CORE C5), `Mail\BackInStockEmail` (the `WC_Email` subclass and its templates), `Admin\Screen` (the screen and its table), `Status` (header, Site Health, diagnostics content), `Privacy` (exporter, eraser, privacy-policy text), `Cli`.
 - **CORE:** C1 (with WooCommerce requirement and the HPOS declaration), C2, C3, C5, C6, C8, C12, C13. C4 and C7 are not used.
 - **Data.**
 
@@ -299,7 +299,7 @@ Edge cases to test: an email with a plus sign, an internationalised address, a v
 - **Requests made by the site:** none. The plugin sends mail through the store's own mail setup (WooCommerce's mailer); where that goes is the site's mail setting. The readme's "External services" section says there are none. **Never telemetry.**
 - **Requests made by a browser:** none of ours except the form's own POST to the store.
 - **Personal data stored:** the email address, the product, the time of consent and the version of the consent line; nothing else (no IP address, no user agent, no name). Kept until the message is sent, three failed tries, 12 months, removal by the owner or the eraser. Never displayed in the admin and never in a log.
-- **Exporter and eraser:** F7; privacy-policy text registered by `Lifecycle`.
+- **Exporter and eraser:** F7; privacy-policy text registered by `Privacy` on `admin_init`. The exporter pages by 100 rows; the eraser deletes every row of the address in one query, including a row being sent (that one message may still go out).
 - **Security beyond STANDARDS §3:** the handler checks the signed field, the hidden field, the caps and that the ID is a sold-out product or variation of ours to offer; the address is validated with `is_email()` and saved with `sanitize_email()`; every query uses `$wpdb->prepare()`; admin actions need the capability and a nonce; every output is escaped; no address is ever in a `GET` request. The site key never leaves the database.
 
 ## 14. Install, upgrade, deactivate, uninstall
