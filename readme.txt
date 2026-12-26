@@ -15,7 +15,32 @@ Performant Back in Stock is in development and not yet released.
 
 On a sold-out product, a shopper leaves an email address in a form under the stock line. In a block theme, the form also shows on the single-product page, in the add-to-cart block.
 
+* On a grouped product, a form under the group's table for each sold-out item.
+* Other product types, such as subscriptions and bundles, through a filter (see the FAQ).
+* "Send only as many as units in stock" (off by default): when a product returns, only as many waiting shoppers are emailed as units in stock, oldest requests first; the rest wait for the next return.
+* The products table can be filtered by stock state: sold out, in stock with requests waiting, or in stock with fewer units than requests.
+
+== Frequently Asked Questions ==
+
+= Does it work with subscription or bundle products? =
+
+Only for product types on the list `perfbis_product_types`. WooCommerce's simple and variable products are on it by default. To add another type, add it with a filter, for example in a small plugin or a child theme:
+
+`add_filter( 'perfbis_product_types', fn( $t ) => array_merge( $t, array( 'subscription' ) ) );`
+
+A type whose stock changes do not fire WooCommerce's stock-status hooks is not sent automatically when it returns; for such a product, use "Send now" on the Back in Stock screen.
+
+= What does fair sending do when stock is not managed? =
+
+Everyone waiting is emailed, as without the setting. Turn the setting on under WooCommerce → Back in Stock with "Send only as many as units in stock".
+
 == Changelog ==
+
+= 0.2.0 =
+* A form for each sold-out item of a grouped product, under the group's table (F10).
+* Other product types through the `perfbis_product_types` filter, with the same form and one message (F11).
+* Fair sending: "Send only as many as units in stock", off by default, oldest requests first (F12).
+* The products table can be filtered by stock state (F13).
 
 = 0.1.0 =
 * In development.
