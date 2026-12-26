@@ -100,6 +100,30 @@ export function recordedRecipients(): string[] {
 	return lines.split( '\n' ).filter( ( line ) => line.trim() ).map( ( line ) => ( JSON.parse( line ) as { to: string } ).to );
 }
 
+/** Every recorded message, recipient and subject, in the order sent. */
+export function recordedMails(): { to: string; subject: string }[] {
+	const lines = testsCli( 'cat wp-content/perfbis-mail.jsonl 2>/dev/null || true' );
+	return lines.split( '\n' ).filter( ( line ) => line.trim() ).map( ( line ) => JSON.parse( line ) as { to: string; subject: string } );
+}
+
+/**
+ * Run our sender's due actions now. By hook, not `--group`: Action Scheduler refuses a group it has no
+ * row for yet. WP-Cron, started by the tests' page loads, may run the same action at the same time;
+ * the claim keeps that to one run, so callers wait for `sendQueueIdle()` rather than count on this run.
+ */
+export function runSendQueue(): void {
+	testsCli( 'wp action-scheduler run --hooks=perfbis_send || true' );
+}
+
+/** No sender action is due or running, and none of our rows is due or being sent. */
+export function sendQueueIdle(): boolean {
+	const busy = testsCli(
+		`wp eval '$now = as_get_scheduled_actions( array( "hook" => "perfbis_send", "status" => array( "pending", "in-progress" ), "date" => time(), "date_compare" => "<=", "per_page" => 1 ), "ids" );` +
+			` global $wpdb; $rows = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE state IN (%s, %s)", \\Performant\\BackInStock\\Signups::table(), "due", "sending" ) ); echo count( $now ) + $rows;'`
+	).trim();
+	return busy.split( '\n' ).pop() === '0';
+}
+
 /** Set a product's stock status. */
 export function setStock( id: number, status: 'instock' | 'outofstock' ): void {
 	testsCli( `wp eval '$p = wc_get_product( ${ Number( id ) } ); $p->set_stock_status( "${ status }" ); $p->save();'` );
