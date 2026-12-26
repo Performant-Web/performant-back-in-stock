@@ -95,7 +95,7 @@ class StatusTest extends LifecycleTestCase {
 		$this->assertStringContainsString( 'No run yet', $header['cause'] );
 	}
 
-	public function test_site_health_has_eight_fields_in_two_queries(): void {
+	public function test_site_health_has_nine_fields_in_two_queries(): void {
 		global $wpdb;
 		Signups::add( 11, 11, 'a@example.com', 1 );
 		get_option( 'perfbis_state' );
@@ -106,8 +106,9 @@ class StatusTest extends LifecycleTestCase {
 
 		$section = $info['performant-back-in-stock'];
 		$this->assertSame( 'Performant Back in Stock', $section['label'] );
-		$this->assertCount( 8, $section['fields'] );
+		$this->assertCount( 9, $section['fields'] );
 		$this->assertLessThanOrEqual( 2, $cost );
+		$this->assertSame( 'Fair sending', $section['fields']['fair_sending']['label'] );
 		$this->assertStringNotContainsString( '@', wp_json_encode( $section ) );
 	}
 }

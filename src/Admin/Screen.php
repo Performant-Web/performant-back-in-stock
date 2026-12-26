@@ -7,6 +7,7 @@
 
 namespace Performant\BackInStock\Admin;
 
+use Performant\BackInStock\FairShare;
 use Performant\BackInStock\Jobs\Log;
 use Performant\BackInStock\Settings;
 use Performant\BackInStock\Signups;
@@ -143,10 +144,21 @@ final class Screen {
 	private static function action_messages(): array {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- a read-only count.
 		$count = isset( $_GET['perfbis_count'] ) ? absint( wp_unslash( $_GET['perfbis_count'] ) ) : 0;
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- a read-only count.
+		$left = isset( $_GET['perfbis_left'] ) ? absint( wp_unslash( $_GET['perfbis_left'] ) ) : 0;
+		/* translators: %d: how many people a message is being sent to. */
+		$sent = sprintf( _n( 'Sending to %d person has started.', 'Sending to %d people has started.', $count, 'performant-back-in-stock' ), $count );
+		if ( $left > 0 ) {
+			$sent = sprintf(
+				/* translators: 1: how many people a message is being sent to, 2: how many are still waiting. */
+				_n( 'Sending to %1$d person has started. %2$d are still waiting: fewer units are in stock than requests.', 'Sending to %1$d people has started. %2$d are still waiting: fewer units are in stock than requests.', $count, 'performant-back-in-stock' ),
+				$count,
+				$left
+			);
+		}
 		return array(
 			'saved'   => __( 'Settings saved.', 'performant-back-in-stock' ),
-			/* translators: %d: how many people a message is being sent to. */
-			'sent'    => sprintf( _n( 'Sending to %d person has started.', 'Sending to %d people has started.', $count, 'performant-back-in-stock' ), $count ),
+			'sent'    => $sent,
 			/* translators: %d: how many waiting requests were removed. */
 			'removed' => sprintf( _n( 'Removed %d request.', 'Removed %d requests.', $count, 'performant-back-in-stock' ), $count ),
 			'soldout' => __( 'This product is sold out, so nothing was sent.', 'performant-back-in-stock' ),
@@ -173,6 +185,7 @@ final class Screen {
 		$post  = wp_unslash( $_POST ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
 		$input = array(
 			'sending'      => ! empty( $post['sending'] ),
+			'fair_sending' => ! empty( $post['fair_sending'] ),
 			'keep_data'    => ! empty( $post['keep_data'] ),
 			'consent_line' => $post['consent_line'] ?? '',
 			'button_label' => $post['button_label'] ?? '',
@@ -206,13 +219,14 @@ final class Screen {
 		$product_id = self::checked_product( self::SEND_ACTION );
 		$args       = array( 'perfbis_result' => 'soldout' );
 		if ( Products::can_send( wc_get_product( $product_id ) ) ) {
-			$count = Signups::make_due( $product_id );
+			$count = FairShare::make_due( $product_id );
 			if ( $count > 0 ) {
 				StockWatcher::schedule_send();
 			}
 			$args = array(
 				'perfbis_result' => 'sent',
 				'perfbis_count'  => $count,
+				'perfbis_left'   => Signups::waiting_count( $product_id ),
 			);
 		}
 		self::back( $args );

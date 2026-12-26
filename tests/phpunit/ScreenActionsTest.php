@@ -179,6 +179,30 @@ class ScreenActionsTest extends LifecycleTestCase {
 		$this->assertSame( 1, $this->pending() );
 	}
 
+	public function test_fair_send_now_makes_only_as_many_due_as_units_and_the_notice_says_how_many_wait() {
+		$this->admin();
+		Settings::save( array( 'fair_sending' => true ) );
+		$p = $this->simple( 'instock' );
+		$p->set_manage_stock( true );
+		$p->set_stock_quantity( 4 );
+		$p->save();
+		$this->rows( $p->get_id(), $p->get_id(), 10 );
+
+		$this->assertSame( 'redirect', $this->act( Screen::SEND_ACTION, $p->get_id() ) );
+		$this->assertSame( 4, $this->count_rows( $p->get_id(), 'due' ) );
+		$this->assertSame( 6, $this->count_rows( $p->get_id(), 'waiting' ) );
+		$this->assertSame( 1, $this->pending() );
+		$this->assertSame( 6, Signups::waiting_count( $p->get_id() ) );
+
+		$_GET = array(
+			'page'           => Screen::SLUG,
+			'perfbis_result' => 'sent',
+			'perfbis_count'  => '4',
+			'perfbis_left'   => '6',
+		);
+		$this->assertStringContainsString( 'Sending to 4 people has started. 6 are still waiting: fewer units are in stock than requests.', $this->render() );
+	}
+
 	public function test_send_now_on_a_sold_out_product_is_disabled_and_a_forged_post_changes_nothing() {
 		$this->admin();
 		$p = $this->simple( 'outofstock' );

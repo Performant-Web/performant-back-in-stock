@@ -4,7 +4,7 @@
  *
  * @package Performant\BackInStock
  *
- * @var array{sending: bool, consent_line: string, button_label: string} $settings Settings to show.
+ * @var array{sending: bool, fair_sending: bool, consent_line: string, button_label: string} $settings Settings to show.
  * @var bool                                                            $keep     Keep data.
  * @var array{type: string, message: string}                            $notice   Notice after a save or an action.
  * @var array<string, mixed>                                            $products The waiting-products table's page.
@@ -35,6 +35,16 @@ defined( 'ABSPATH' ) || exit;
 						<?php esc_html_e( 'Send back-in-stock messages', 'performant-back-in-stock' ); ?>
 					</label>
 					<p class="description"><?php esc_html_e( 'Off on a new install. While off, no form is shown and nothing is sent; people already waiting keep waiting.', 'performant-back-in-stock' ); ?></p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Fair sending', 'performant-back-in-stock' ); ?></th>
+				<td>
+					<label for="perfbis-fair-sending">
+						<input type="checkbox" id="perfbis-fair-sending" name="fair_sending" value="1" <?php checked( $settings['fair_sending'] ); ?>>
+						<?php esc_html_e( 'Send only as many as units in stock', 'performant-back-in-stock' ); ?>
+					</label>
+					<p class="description"><?php esc_html_e( 'When a product with managed stock comes back, only as many people as units in stock are emailed, oldest requests first. The others keep waiting for the next return.', 'performant-back-in-stock' ); ?></p>
 				</td>
 			</tr>
 			<tr>
