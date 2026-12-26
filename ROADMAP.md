@@ -4,4 +4,10 @@
 
 **Build order:** Milestone 1: `Lifecycle`, `Settings`, `Signups`, `Form\Handler`, `Form\Guard` (F3), with PHPUnit on the guard and the table. Milestone 2: `Form\Renderer` (F1, F2). Milestone 3: `StockWatcher`, `Mail\BackInStockEmail`, `Jobs` (F4, F5). Milestone 4: `Privacy` (F7), `Admin\Screen`, `Status`, `Cli` (F6, F8).
 
-**Next:** feedback from the first users, then the **later** rows of the parity table, then the Pro candidates in SPEC §7 (in the Pro repo, once v0.1 ships).
+**Then: v0.2** (the **v0.2** rows of SPEC §4 and the v0.2 scope and flows F10 to F13 in SPEC §7 and §8). v0.2 issues do not wait for the v0.1 release; they wait only for the v0.1 code they build on (Mike, 2026-12-25).
+
+**v0.2 build order:** Milestone 5: `Form\Renderer` and `Form\Handler` for other product types (F11), because F10 uses the same list. Milestone 6: `Form\Grouped` (F10). Milestone 7: `FairShare`, the `fair_sending` setting and the change to `StockWatcher` (F12). Milestone 8: the views in `Admin\Products` and `Admin\Screen` (F13), after F12 so "fewer units than rows" has its meaning.
+
+**Held for Mike's decision, not scheduled:** estimate arrival message, webhooks, quantity field, double opt-in (see the PR that added v0.2). Open questions 6 to 8 in SPEC §15.
+
+**Next:** feedback from the first users, then the Pro candidates in SPEC §7 (in the Pro repo, once v0.1 ships).
