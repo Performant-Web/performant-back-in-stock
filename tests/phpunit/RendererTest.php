@@ -11,7 +11,10 @@ use Performant\BackInStock\Form\Guard;
 use Performant\BackInStock\Form\Handler;
 use Performant\BackInStock\Form\Renderer;
 use Performant\BackInStock\Settings;
+use WC_Product_Attribute;
 use WC_Product_Simple;
+use WC_Product_Variable;
+use WC_Product_Variation;
 use WP_UnitTestCase;
 
 /**
@@ -50,13 +53,16 @@ class RendererTest extends WP_UnitTestCase {
 	/**
 	 * Output of the product summary hook for the product, as on its page.
 	 *
-	 * @param WC_Product_Simple $product Product.
+	 * @param WC_Product_Simple|WC_Product_Variable $product Product.
+	 * @param bool                                  $reset   Forget what an earlier page printed.
 	 */
-	private function summary( WC_Product_Simple $product ): string {
+	private function summary( $product, bool $reset = true ): string {
 		$GLOBALS['post'] = get_post( $product->get_id() ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride -- the page's loop.
 		setup_postdata( $GLOBALS['post'] );
 		$GLOBALS['product'] = wc_get_product( $product->get_id() ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- WooCommerce's global.
-		Renderer::reset();
+		if ( $reset ) {
+			Renderer::reset();
+		}
 		ob_start();
 		do_action( 'woocommerce_single_product_summary' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- WooCommerce's hook, as its template fires it.
 		return (string) ob_get_clean();
@@ -156,5 +162,134 @@ class RendererTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'perfbis-form', $html );
 		$this->assertSame( 0, $ours );
 		$this->assertLessThanOrEqual( 2048, strlen( (string) gzencode( Renderer::CSS ) ) );
+	}
+
+	/**
+	 * A published variable product with one variation per stock status given.
+	 *
+	 * @param string[] $statuses Stock statuses.
+	 * @return array{0: WC_Product_Variable, 1: int[]} The product and its variation IDs.
+	 */
+	private function variable( array $statuses ): array {
+		$attribute = new WC_Product_Attribute();
+		$attribute->set_name( 'Size' );
+		$attribute->set_options( array_keys( $statuses ) );
+		$attribute->set_visible( true );
+		$attribute->set_variation( true );
+		$product_obj = new WC_Product_Variable();
+		$product_obj->set_name( 'Shirt' );
+		$product_obj->set_status( 'publish' );
+		$product_obj->set_attributes( array( $attribute ) );
+		$product_obj->save();
+		$ids = array();
+		foreach ( $statuses as $size => $status ) {
+			$variation = new WC_Product_Variation();
+			$variation->set_parent_id( $product_obj->get_id() );
+			$variation->set_attributes( array( 'size' => (string) $size ) );
+			$variation->set_status( 'publish' );
+			$variation->set_manage_stock( false );
+			$variation->set_stock_status( $status );
+			$variation->save();
+			$ids[] = $variation->get_id();
+		}
+		return array( wc_get_product( $product_obj->get_id() ), $ids );
+	}
+
+	private function variation_data( int $id, WC_Product_Variable $product_obj ): array {
+		$variation = wc_get_product( $id );
+		return apply_filters( 'woocommerce_available_variation', array( 'availability_html' => '<p>x</p>' ), $product_obj, $variation ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- WooCommerce's filter.
+	}
+
+	public function test_variation_form() {
+		$made        = $this->variable(
+			array(
+				'a' => 'outofstock',
+				'b' => 'instock',
+				'c' => 'onbackorder',
+			)
+		);
+		$product_obj = $made[0];
+		$ids         = $made[1];
+
+		$html = $this->variation_data( $ids[0], $product_obj )['availability_html'];
+		$this->assertStringStartsWith( '<p>x</p>', $html );
+		$this->assertSame( 1, substr_count( $html, 'class="perfbis-form"' ) );
+		$this->assertStringNotContainsString( '<form', $html );
+		$this->assertStringContainsString( 'name="perfbis_product" value="' . $ids[0] . '"', $html );
+		$this->assertSame( 1, preg_match( '/name="perfbis_sig" value="([^"]+)"/', $html, $m ) );
+		$this->assertTrue( Guard::signature_ok( $ids[0], $m[1] ) );
+		$this->assertStringNotContainsString( '<style', $html );
+
+		foreach ( array( $ids[1], $ids[2] ) as $id ) {
+			$this->assertSame( array( 'availability_html' => '<p>x</p>' ), $this->variation_data( $id, $product_obj ) );
+		}
+	}
+
+	/**
+	 * Output of the summary hook for a variable product, with the add-to-cart block's filter run at priority 30.
+	 *
+	 * @param WC_Product_Variable $product_obj Product.
+	 * @param int[]               $ids    Its variations.
+	 */
+	private function variable_summary( WC_Product_Variable $product_obj, array $ids ): string {
+		Renderer::reset();
+		$run = function () use ( $product_obj, $ids ) {
+			foreach ( $ids as $id ) {
+				$this->variation_data( $id, $product_obj );
+			}
+		};
+		add_action( 'woocommerce_single_product_summary', $run, 30 );
+		$html = $this->summary( $product_obj, false );
+		remove_action( 'woocommerce_single_product_summary', $run, 30 );
+		return $html;
+	}
+
+	public function test_variable_page_css() {
+		$made        = $this->variable(
+			array(
+				'a' => 'outofstock',
+				'b' => 'instock',
+			)
+		);
+		$product_obj = $made[0];
+		$ids         = $made[1];
+
+		$html = $this->variable_summary( $product_obj, $ids );
+
+		$this->assertSame( 1, substr_count( $html, 'id="perfbis-css"' ) );
+		$this->assertStringNotContainsString( 'class="perfbis-form"', $html );
+		$this->assertSame( 1, substr_count( $html, '<form id="perfbis-vform"' ) );
+
+		$made        = $this->variable( array( 'a' => 'instock' ) );
+		$product_obj = $made[0];
+		$ids         = $made[1];
+		$this->assertStringNotContainsString( 'perfbis', $this->variable_summary( $product_obj, $ids ) );
+
+		$_GET['perfbis'] = 'thanks';
+		$html            = $this->variable_summary( $product_obj, $ids );
+		$this->assertStringContainsString( 'class="perfbis-message"', $html );
+		$this->assertSame( 1, substr_count( $html, 'id="perfbis-css"' ) );
+	}
+
+	public function test_variation_loaded_by_ajax_brings_its_style() {
+		$made        = $this->variable( array( 'a' => 'outofstock' ) );
+		$product_obj = $made[0];
+		$ids         = $made[1];
+		add_filter( 'wp_doing_ajax', '__return_true' );
+
+		$html = $this->variation_data( $ids[0], $product_obj )['availability_html'];
+		remove_filter( 'wp_doing_ajax', '__return_true' );
+		$this->assertSame( 1, substr_count( $html, 'id="perfbis-css"' ) );
+		$this->assertSame( 1, substr_count( $html, 'class="perfbis-form"' ) );
+	}
+
+	/**
+	 * SPEC §15 question 3: a variation's signature in a cached page is good the next day, not two days on.
+	 */
+	public function test_variation_signature_from_cached_page() {
+		list( , $ids ) = $this->variable( array( 'a' => 'outofstock' ) );
+		$today         = intdiv( time(), DAY_IN_SECONDS );
+		$this->assertTrue( Guard::signature_ok( $ids[0], Guard::signature( $ids[0], $today - 1 ) ) );
+		$this->assertFalse( Guard::signature_ok( $ids[0], Guard::signature( $ids[0], $today - 2 ) ) );
 	}
 }

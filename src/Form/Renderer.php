@@ -10,6 +10,7 @@ namespace Performant\BackInStock\Form;
 use Performant\BackInStock\Settings;
 use WC_Customer;
 use WC_Product;
+use WC_Product_Variation;
 
 /**
  * Prints one form, its inline CSS and the handler's result message under the stock line.
@@ -34,10 +35,18 @@ final class Renderer {
 	private static bool $css_printed = false;
 
 	/**
+	 * Whether the variation filter added a form on this page (the page then needs the CSS).
+	 *
+	 * @var bool
+	 */
+	private static bool $variation_form = false;
+
+	/**
 	 * Hook the form right after WooCommerce's add-to-cart block (priority 30), which prints the stock line.
 	 */
 	public static function register(): void {
 		add_action( 'woocommerce_single_product_summary', array( self::class, 'render' ), 31 );
+		add_filter( 'woocommerce_available_variation', array( self::class, 'variation' ), 10, 3 );
 	}
 
 	/**
@@ -48,7 +57,20 @@ final class Renderer {
 		if ( ! $product instanceof WC_Product ) {
 			return;
 		}
-		$message  = Handler::message( self::code() );
+		$message = Handler::message( self::code() );
+		if ( $product->is_type( 'variable' ) ) {
+			// The variations' forms came with the add-to-cart block (priority 30), so the flag is set by now.
+			if ( self::$variation_form || '' !== $message ) {
+				self::css();
+				self::message( $message );
+			}
+			if ( self::$variation_form || self::loads_by_ajax( $product ) ) {
+				// WooCommerce puts the variation's message inside its own <form>, where a nested <form> is dropped
+				// by the browser; so the fields there point at this one by their form attribute.
+				echo '<form id="perfbis-vform" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"></form>';
+			}
+			return;
+		}
 		$offered  = $product->is_type( 'simple' ) ? Guard::offerable( $product->get_id() ) : null;
 		$offered  = $offered instanceof WC_Product && $offered->is_type( 'simple' ) ? $offered : null;
 		$has_form = null !== $offered;
@@ -62,6 +84,45 @@ final class Renderer {
 			return;
 		}
 		self::form( $offered->get_id(), $message );
+	}
+
+	/**
+	 * Add the form to a sold-out variation's availability message, which WooCommerce's own script shows
+	 * once the shopper has chosen it (SPEC F2). Anything else is returned unchanged.
+	 *
+	 * @param mixed $data      The variation's data for WooCommerce's script.
+	 * @param mixed $product   The variable product.
+	 * @param mixed $variation The variation.
+	 * @return mixed
+	 */
+	public static function variation( $data, $product, $variation ) {
+		unset( $product );
+		if ( ! is_array( $data ) || ! $variation instanceof WC_Product_Variation ) {
+			return $data;
+		}
+		$offered = Guard::offerable( $variation->get_id() );
+		if ( null === $offered ) {
+			return $data;
+		}
+		$ajax = wp_doing_ajax();
+		if ( ! $ajax ) {
+			self::$variation_form = true;
+		}
+		// Loaded by AJAX, the page never prints the CSS, so the markup brings its own.
+		$style = $ajax ? '<style id="perfbis-css">' . self::CSS . '</style>' : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- a constant of ours.
+		$html  = is_string( $data['availability_html'] ?? null ) ? $data['availability_html'] : '';
+
+		$data['availability_html'] = $html . $style . self::form_html( $offered->get_id(), '', true );
+		return $data;
+	}
+
+	/**
+	 * Whether WooCommerce loads this product's variations one at a time by AJAX.
+	 *
+	 * @param WC_Product $product Variable product.
+	 */
+	private static function loads_by_ajax( WC_Product $product ): bool {
+		return count( $product->get_children() ) > (int) apply_filters( 'woocommerce_ajax_variation_threshold', 30, $product ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- WooCommerce's filter.
 	}
 
 	/**
@@ -91,22 +152,40 @@ final class Renderer {
 	 * @param string $message    Result message, or ''.
 	 */
 	private static function form( int $product_id, string $message ): void {
+		echo self::form_html( $product_id, $message ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped where built.
+	}
+
+	/**
+	 * The form markup, shared by the simple product and the variation.
+	 *
+	 * @param int    $product_id Product or variation ID.
+	 * @param string $message    Result message, or ''.
+	 * @param bool   $variation  True inside a variation's message: no <form> of its own, fields point at #perfbis-vform.
+	 */
+	private static function form_html( int $product_id, string $message, bool $variation = false ): string {
+		$f = $variation ? ' form="perfbis-vform"' : '';
+		ob_start();
 		?>
+		<?php if ( $variation ) : ?>
+		<div class="perfbis-form">
+		<?php else : ?>
 		<form id="perfbis-form" class="perfbis-form" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+		<?php endif; ?>
 			<?php self::message( $message ); ?>
-			<input type="hidden" name="action" value="<?php echo esc_attr( Handler::ACTION ); ?>">
-			<input type="hidden" name="perfbis_product" value="<?php echo esc_attr( (string) $product_id ); ?>">
-			<input type="hidden" name="perfbis_sig" value="<?php echo esc_attr( Guard::signature( $product_id ) ); ?>">
+			<input<?php echo $f; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- a constant. ?> type="hidden" name="action" value="<?php echo esc_attr( Handler::ACTION ); ?>">
+			<input<?php echo $f; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- a constant. ?> type="hidden" name="perfbis_product" value="<?php echo esc_attr( (string) $product_id ); ?>">
+			<input<?php echo $f; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- a constant. ?> type="hidden" name="perfbis_sig" value="<?php echo esc_attr( Guard::signature( $product_id ) ); ?>">
 			<div class="perfbis-hp" aria-hidden="true">
 				<label for="perfbis-field"><?php esc_html_e( 'Leave this field empty', 'performant-back-in-stock' ); ?></label>
-				<input type="text" id="perfbis-field" name="<?php echo esc_attr( Guard::FIELD ); ?>" value="" tabindex="-1" autocomplete="off">
+				<input<?php echo $f; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- a constant. ?> type="text" id="perfbis-field" name="<?php echo esc_attr( Guard::FIELD ); ?>" value="" tabindex="-1" autocomplete="off">
 			</div>
 			<label for="perfbis-email"><?php esc_html_e( 'Email address', 'performant-back-in-stock' ); ?></label>
-			<input type="email" id="perfbis-email" name="perfbis_email" value="<?php echo esc_attr( self::prefill() ); ?>" required autocomplete="email">
+			<input<?php echo $f; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- a constant. ?> type="email" id="perfbis-email" name="perfbis_email" value="<?php echo esc_attr( self::prefill() ); ?>" required autocomplete="email">
 			<p class="perfbis-consent"><?php echo esc_html( Settings::consent_line() ); ?></p>
-			<button type="submit" class="button"><?php echo esc_html( Settings::button_label() ); ?></button>
-		</form>
+			<button<?php echo $f; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- a constant. ?> type="submit" class="button"><?php echo esc_html( Settings::button_label() ); ?></button>
+		<?php echo $variation ? '</div>' : '</form>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- a constant. ?>
 		<?php
+		return (string) ob_get_clean();
 	}
 
 	/**
@@ -139,6 +218,7 @@ final class Renderer {
 	 * Forget that the CSS was printed: for a new page in the same process (tests).
 	 */
 	public static function reset(): void {
-		self::$css_printed = false;
+		self::$css_printed    = false;
+		self::$variation_form = false;
 	}
 }
