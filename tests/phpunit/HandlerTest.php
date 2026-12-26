@@ -16,6 +16,8 @@ use WC_Product_Simple;
 use WC_Product_Variable;
 use WC_Product_Variation;
 
+require_once __DIR__ . '/LabType.php';
+
 /**
  * Covers the endpoint's checks, stored row and redirect.
  */
@@ -153,6 +155,24 @@ class HandlerTest extends LifecycleTestCase {
 		$row = $wpdb->get_row( 'SELECT * FROM ' . Signups::table(), ARRAY_A ); // phpcs:ignore WordPress.DB -- a test.
 		$this->assertSame( (string) $variation->get_id(), $row['product_id'] );
 		$this->assertSame( (string) $parent->get_id(), $row['parent_id'] );
+	}
+
+	public function test_listed_type_signs_up_and_unlisted_does_not() {
+		LabType::register();
+		$id = LabType::make()->get_id();
+		$this->assertSame( 'not_sold_out', $this->post( $this->fields( $id ) ) );
+		$this->assertSame( 0, $this->count_rows() );
+
+		$this->redirect = array();
+		$add            = fn( $types ) => array_merge( $types, array( LabType::TYPE ) );
+		add_filter( 'perfbis_product_types', $add );
+		$this->assertSame( 'thanks', $this->post( $this->fields( $id ) ) );
+		global $wpdb;
+		$row = $wpdb->get_row( 'SELECT * FROM ' . Signups::table(), ARRAY_A ); // phpcs:ignore WordPress.DB -- a test.
+		$this->assertSame( (string) $id, $row['product_id'] );
+		$this->assertSame( (string) $id, $row['parent_id'] );
+		$this->assertSame( 1, $this->count_rows() );
+		remove_filter( 'perfbis_product_types', $add );
 	}
 
 	public function test_same_post_again_stores_nothing() {

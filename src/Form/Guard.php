@@ -78,7 +78,7 @@ final class Guard {
 			return null;
 		}
 		$product = wc_get_product( $id );
-		if ( ! $product instanceof WC_Product || ! $product->is_type( array( 'simple', 'variation' ) ) ) {
+		if ( ! $product instanceof WC_Product || ! in_array( $product->get_type(), self::types(), true ) ) {
 			return null;
 		}
 		if ( 'outofstock' !== $product->get_stock_status() || 'publish' !== get_post_status( $product->get_id() ) ) {
@@ -88,6 +88,28 @@ final class Guard {
 			return null;
 		}
 		return apply_filters( 'perfbis_show_form', true, $product ) ? $product : null;
+	}
+
+	/**
+	 * The product types we take requests for: the filtered list, never variable, grouped or external.
+	 * Those have no stock status to watch or cannot be bought on the store (SPEC F11).
+	 *
+	 * @return string[]
+	 */
+	public static function types(): array {
+		$default  = array( 'simple', 'variation' );
+		$filtered = apply_filters( 'perfbis_product_types', $default );
+		if ( ! is_array( $filtered ) ) {
+			return $default;
+		}
+		$types = array();
+		foreach ( $filtered as $type ) {
+			if ( is_string( $type ) && '' !== trim( $type ) ) {
+				$types[] = trim( $type );
+			}
+		}
+		$types = array_values( array_diff( array_unique( $types ), array( 'variable', 'grouped', 'external' ) ) );
+		return array() === $types ? $default : $types;
 	}
 
 	/**
