@@ -114,6 +114,11 @@ test.describe( 'Org pain suite: accessibility', () => {
 		const shopper = await context.newPage();
 		await shopper.goto( group.link );
 		await expect( shopper.locator( '.perfbis-grouped' ).locator( '.perfbis-form' ) ).toHaveCount( 2 );
+		// axe does not flag a fieldset without a legend, so name each child's form here: the legend is what tells a
+		// screen-reader user which child a form belongs to.
+		for ( const fieldset of await shopper.locator( '.perfbis-grouped .perfbis-form fieldset' ).all() ) {
+			await expect( fieldset.locator( 'legend' ) ).toHaveText( /\S/ );
+		}
 		await expectAccessible( shopper, 'grouped-product', [ '.perfbis-grouped' ] );
 		await context.close();
 	} );
