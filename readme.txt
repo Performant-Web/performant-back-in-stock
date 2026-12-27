@@ -24,7 +24,7 @@ On a sold-out product, a shopper leaves an email address in a form under the sto
 
 = Does it work with subscription or bundle products? =
 
-Only for product types on the list `perfbis_product_types`. WooCommerce's simple and variable products are on it by default. To add another type, add it with a filter, for example in a small plugin or a child theme:
+Only for product types on the list `perfbis_product_types`. Simple products and the variations of variable products are on it by default. Variable, grouped and external types can't be added: a variable product's request goes to the chosen variation, and grouped products have a form for each sold-out child. To add another type, add it with a filter, for example in a small plugin or a child theme:
 
 `add_filter( 'perfbis_product_types', fn( $t ) => array_merge( $t, array( 'subscription' ) ) );`
 
