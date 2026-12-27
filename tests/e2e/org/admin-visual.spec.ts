@@ -7,7 +7,8 @@ import { setPluginStatus } from '../utils/main-flow';
 // Org pain suite, visual (QUALITY §3, STANDARDS §7.5): screenshots of our admin screen, left-to-right and
 // right-to-left, compared with the baselines made in the dev image (visual-baselines.yml).
 //
-// The screen is one waiting product with two rows, out of stock, with the default settings (sending off).
+// The screen is one waiting product with two rows, out of stock, with the default settings (sending off, fair sending off).
+// It has the stock views line above the products table (#93) and the fair sending checkbox (#90).
 // Three things change from run to run and are masked: the oldest-request date, the status header's
 // "last run" line, and the diagnostics block (closed, its summary carries no version).
 //
