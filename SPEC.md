@@ -84,11 +84,11 @@ Public facts, from each plugin's wordpress.org listing and the WordPress.org plu
 | Estimate stock arrival message | later | §7 |
 | REST API | not doing: no route can ever list addresses | §7 |
 | Third-party inventory systems that write stock directly to the database | v0.1 to the extent WooCommerce's own stock-status hook fires; the "Send now" button covers the rest | F4, F6 |
-| Webhooks for subscription events | decide (SPEC §15 question 5) | §15 |
-| Quantity field support | decide (SPEC §15 question 5) | §15 |
-| Stock status filter on the subscribers list, including "in stock but below the notification threshold" | decide (SPEC §15 question 5) | §15 |
-| Works with Elementor | decide (SPEC §15 question 5) | §15 |
-| Translation ready | decide (SPEC §15 question 5) | §15 |
+| Webhooks for subscription events | not doing: it sends data off the site (decided 2026-12-28, §15 question 5) | §7 |
+| Quantity field support | not in v0.2; decided again from support threads after release (decided 2026-12-28, §15 question 5) | §7 |
+| Stock status filter on the subscribers list, including "in stock but below the notification threshold" | v0.2 (decided 2026-12-28, §15 question 5) | F13 |
+| Works with Elementor | no feature; test the form on an Elementor template, and write a flow only if it fails (decided 2026-12-28, §15 question 5) | §15 question 7 |
+| Translation ready | not a feature: a rule for every plugin (decided 2026-12-28, §15 question 5) | §15 question 6 |
 
 **Parity rows for v0.2.** The rows above that say "later" or "decide" are settled here. The v0.1 rows are not reworded; these are the new rows. Each is marked **v0.2**.
 
@@ -411,7 +411,7 @@ Edge cases to test: an email with a plus sign, an internationalised address, a v
 2. **The block product template.** Whether a filter on the single-product block's add-to-cart output (or a small block of ours) is the stable way to place the form, on the current and previous WooCommerce. Resolved (milestone 2): the `render_block_woocommerce/add-to-cart-form` filter appends the simple product's form (a per-request flag keeps it to one form when the classic hook also runs); variations need nothing new, as the block uses `woocommerce_available_variation`. No block of ours. Tested on WooCommerce 11.4.1 (the previous release is not yet tested here).
 3. **Variation messages and page caches.** Whether `woocommerce_available_variation` carries our form's signed field safely on a cached page (it is per-product and per-day). Resolved (F2): yes. The signature is per variation and per day, and the handler accepts today's and yesterday's, so a cached page's variation data works the next day and not two days later (`RendererTest`). The form's fields sit inside WooCommerce's own cart `<form>`, where a nested `<form>` is dropped, so they point at a small empty `<form id="perfbis-vform">` printed after the add-to-cart block by their `form` attribute.
 4. **Whether to add a double opt-in later.** It adds a second message and a state; decided from support threads after release, not now. The reviewer for the plugin owns it.
-5. **Five free features of the competitor's that §4 now lists** (webhooks, quantity field, stock-status filter, Elementor, translation ready). Decide for each whether it is v0.1, later or not doing. Not built.
+5. **Five free features of the competitor's that §4 lists** (webhooks, quantity field, stock-status filter, Elementor, translation ready). Resolved (2026-12-28, Mike, from the planner's recommendations in #114): webhooks are not doing; the quantity field is not in v0.2 and is decided again from support threads after release; the stock-status filter is v0.2 (F13); Elementor is no feature, pending question 7; translation ready is not a feature, pending question 6. Nothing is built from this answer beyond F13.
 
 6. **Translation ready (v0.2).** Every string already uses the text domain (AGENTS.md; STANDARDS), so no feature is written. Open: whether the competitor's row means more than that (for example right-to-left layout of the form). Not known from what this file holds.
 7. **Elementor (v0.2).** This file holds no fact about how Elementor templates show a product's stock line, so no feature is written. Open: test the form on an Elementor single-product template once it is installed in the dev stack, and write a flow only if it fails.
