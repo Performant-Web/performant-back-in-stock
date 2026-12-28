@@ -7,7 +7,7 @@
 | Slug | `performant-back-in-stock` (free on WordPress.org when the research checked it, 2026-12-25; recheck before submission) |
 | Status | draft |
 | Category | store-operations |
-| Last updated | 2026-12-25 |
+| Last updated | 2026-12-28 |
 | Minimum versions | WordPress 6.8, PHP 8.0, WooCommerce: the current release and the one before it (factory `research/PRODUCTION_PROFILE.md`) |
 | Research | factory `research/performant-back-in-stock.md` (figures of 2026-12-25) |
 | Taste and defaults | factory [`design-guidance.md`](https://github.com/Performant-Web/factory/blob/main/design-guidance.md) |
@@ -288,12 +288,12 @@ v0.2 is done when every box below is ticked, and v0.1 still passes. No v0.2 flow
 
 | Setting / stored data | Where stored | Default | Removed on uninstall? |
 | --- | --- | --- | --- |
-| `sending` (on or off), `consent_line` (200 characters), `button_label` (40) | option `perfbis_settings` (autoload on, one array; read on product pages, so no query is added there) | off; the default line of F1; "Notify me" | yes |
-| Schema version | option `perfbis_db_version` (autoload on; CORE C12) | set on activation | yes |
+| `sending` (on or off), `consent_line` (200 characters), `button_label` (40) | option `perfbis_settings` (autoload on, one array; read on product pages, so no query is added there) | off; the default line of F1; "Notify me" | yes unless "Keep data" |
+| Schema version | option `perfbis_db_version` (autoload on; CORE C12) | set on activation | yes unless "Keep data" |
 | Run state: last run, last success, last failure, last error | option `perfbis_state` (autoload off) | empty | yes |
-| The site key used to sign the form field | option `perfbis_secret` (autoload off; never shown or exported) | 64 random characters, created at activation | yes |
-| Email text | option `woocommerce_perfbis_back_in_stock_settings` (WooCommerce's email settings) | WooCommerce's defaults | yes |
-| Keep-data choice | option `perfbis_keep_data` (autoload off) | off | yes |
+| The site key used to sign the form field | option `perfbis_secret` (autoload off; never shown or exported) | 64 random characters, created at activation | yes unless "Keep data" |
+| Email text | option `woocommerce_perfbis_back_in_stock_settings` (WooCommerce's email settings) | WooCommerce's defaults | yes unless "Keep data" |
+| Keep-data choice | option `perfbis_keep_data` (autoload off) | off | yes unless "Keep data" |
 | Signups | table `{prefix}perfbis_signups`; see below; cap 50,000 rows | empty | yes unless "Keep data" |
 | Hourly signup counter | transient `perfbis_hour` | none | yes (expires itself) |
 | Event log | CORE C6, 30 days, cap 1,000; counts and reasons only, never an address | empty | yes unless "Keep data" |
