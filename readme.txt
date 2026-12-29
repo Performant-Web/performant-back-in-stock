@@ -48,6 +48,7 @@ The plugin makes no requests to outside services and sends no data off the site.
 * Other product types through the `perfbis_product_types` filter, with the same form and one message.
 * Fair sending: "Send only as many as units in stock", off by default, oldest requests first.
 * The products table can be filtered by stock state.
+* "Send now" and a restock send at once, even when a retry after a failed send is pending later.
 * The release zip leaves out the `_factory` checkout and the `.claude` folder.
 
 = 0.1.0 =

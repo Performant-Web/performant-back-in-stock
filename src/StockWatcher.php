@@ -16,6 +16,13 @@ final class StockWatcher {
 	const GROUP = 'performant-back-in-stock';
 
 	/**
+	 * This request has already made sure a run is due or running.
+	 *
+	 * @var bool
+	 */
+	private static bool $run_covered = false;
+
+	/**
 	 * Hook up the two stock-status actions.
 	 */
 	public static function register(): void {
@@ -40,15 +47,38 @@ final class StockWatcher {
 	}
 
 	/**
-	 * Schedule one run of the sender, unless one is already pending.
+	 * Make sure a run of the sender is due now. A run already due, or running, covers it; a
+	 * later retry does not, because rows that just became due would wait up to an hour for it.
 	 */
 	public static function schedule_send(): void {
-		if ( ! function_exists( 'as_has_scheduled_action' ) || ! function_exists( 'as_enqueue_async_action' ) ) {
+		if ( ! function_exists( 'as_enqueue_async_action' ) || self::$run_covered ) {
 			return;
 		}
-		if ( ! as_has_scheduled_action( self::HOOK, null, self::GROUP ) ) {
+		if ( ! self::run_due_or_running() ) {
 			as_enqueue_async_action( self::HOOK, array(), self::GROUP );
 		}
+		// A run due now cannot start or finish inside this request, so one lookup per request
+		// is enough; an import of many products would otherwise repeat it for each one.
+		self::$run_covered = true;
+	}
+
+	/**
+	 * Whether a run is due now or running. Action Scheduler reports both as `true`, and a
+	 * pending run due later as its timestamp.
+	 */
+	private static function run_due_or_running(): bool {
+		if ( ! function_exists( 'as_next_scheduled_action' ) ) {
+			return true;
+		}
+		$next = as_next_scheduled_action( self::HOOK, null, self::GROUP );
+		return true === $next || ( is_int( $next ) && $next <= time() );
+	}
+
+	/**
+	 * Forget the per-request lookup. Only the test suite calls this; a request never needs it.
+	 */
+	public static function forget_request_state(): void {
+		self::$run_covered = false;
 	}
 
 	/**
