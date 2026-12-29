@@ -8,6 +8,7 @@
 namespace Performant\BackInStock\Tests;
 
 use Performant\BackInStock\Lifecycle;
+use Performant\BackInStock\StockWatcher;
 use WP_UnitTestCase;
 
 /**
@@ -18,6 +19,7 @@ abstract class LifecycleTestCase extends WP_UnitTestCase {
 
 	public function set_up() {
 		parent::set_up();
+		StockWatcher::forget_request_state(); // Each test is a new request.
 		if ( ! function_exists( 'as_schedule_recurring_action' ) ) {
 			$this->markTestSkipped( 'Needs WooCommerce (Action Scheduler).' );
 		}

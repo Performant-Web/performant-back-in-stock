@@ -148,6 +148,35 @@ class StockWatcherTest extends LifecycleTestCase {
 		$this->assertSame( 0, $this->pending() );
 	}
 
+	private function run_due_now(): bool {
+		$next = as_next_scheduled_action( StockWatcher::HOOK, null, StockWatcher::GROUP );
+		return true === $next || ( is_int( $next ) && $next <= time() );
+	}
+
+	public function test_future_retry_pending_does_not_stop_a_run_now() {
+		as_schedule_single_action( time() + HOUR_IN_SECONDS, StockWatcher::HOOK, array(), StockWatcher::GROUP );
+		StockWatcher::schedule_send();
+		$this->assertTrue( $this->run_due_now() );
+		$this->assertSame( 2, $this->pending() );
+	}
+
+	public function test_run_due_now_or_earlier_is_not_duplicated() {
+		as_schedule_single_action( time(), StockWatcher::HOOK, array(), StockWatcher::GROUP );
+		StockWatcher::schedule_send();
+		$this->assertSame( 1, $this->pending() );
+	}
+
+	public function test_restock_with_future_retry_pending_makes_a_run_due_now_and_sends_nothing() {
+		as_schedule_single_action( time() + HOUR_IN_SECONDS, StockWatcher::HOOK, array(), StockWatcher::GROUP );
+		$p = $this->simple();
+		$this->waiting( $p->get_id(), $p->get_id(), 2 );
+		wc_update_product_stock_status( $p->get_id(), 'instock' );
+		$this->assertSame( array( 'due', 'due' ), $this->states( $p->get_id() ) );
+		$this->assertTrue( $this->run_due_now() );
+		$this->assertSame( 2, $this->pending() );
+		$this->assertSame( 0, $this->outbound );
+	}
+
 	public function test_import_of_50_products_costs_two_queries_each() {
 		$ids = array();
 		for ( $i = 0; $i < 50; $i++ ) {
