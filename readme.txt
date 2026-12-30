@@ -23,6 +23,7 @@ On a sold-out product, a shopper leaves an email address in a form under the sto
 * Other product types, such as subscriptions and bundles, through a filter (see the FAQ).
 * "Send only as many as units in stock" (off by default): when a product returns, only as many waiting shoppers are emailed as units in stock, oldest requests first; the rest wait for the next return.
 * The products table can be filtered by stock state: sold out, in stock with requests waiting, or in stock with fewer units than requests.
+* An "Expected back" line per product and variation, written in the product editor's Inventory tab and shown above the form while the product is sold out. The plugin adds no date or text of its own.
 
 == Frequently Asked Questions ==
 
@@ -33,6 +34,10 @@ Only for product types on the list `perfbis_product_types`. Simple products and 
 `add_filter( 'perfbis_product_types', fn( $t ) => array_merge( $t, array( 'subscription' ) ) );`
 
 A type whose stock changes do not fire WooCommerce's stock-status hooks is not sent automatically when it returns; for such a product, use "Send now" on the Back in Stock screen.
+
+= How do I tell shoppers when a product is expected back? =
+
+Enter the text in the Inventory tab of the product, or in the panel of each variation, in the "Expected back" field. It is plain text, up to 80 characters; HTML is removed and longer text is cut. The line is shown above the form only while the product or variation is sold out. An empty field shows nothing. The back-in-stock message is unchanged.
 
 = What does fair sending do when stock is not managed? =
 
@@ -57,7 +62,7 @@ The plugin makes no requests to outside services and sends no data off the site.
 * In development.
 * An address with non-ASCII characters (such as `josé@example.com`) is refused with "Please enter a valid email address." and nothing is stored; the ASCII form of an internationalised domain is accepted as typed.
 * `wp performant-bis status` prints the same counts and state as the screen's header (sending, waiting, due, sending now, sent and failed in the last 30 days, last run, status and cause), in table, JSON, CSV or YAML with `--format`. It exits 1 when messages are failing and never prints an address.
-* Activation creates the signups table, the default settings (sending off) and the site key, and schedules a daily expiry job; deactivation unschedules it; uninstall removes the scheduled jobs and the run state on every site, and deletes the requests table, the settings and the event log too, unless Keep data is ticked (then the table and settings stay).
+* Activation creates the signups table, the default settings (sending off) and the site key, and schedules a daily expiry job; deactivation unschedules it; uninstall removes the scheduled jobs and the run state on every site, and deletes the requests table, the settings, the event log and the expected-back lines too, unless Keep data is ticked (then the table, settings and expected-back lines stay).
 * On a sold-out simple product in a classic theme, a form under the stock line takes an email address (pre-filled with a logged-in shopper's billing email) and shows the result after sending, without JavaScript and with no script or query of ours.
 * On a variable product, choosing a sold-out variation shows the same form in WooCommerce's availability message; an in-stock variation shows none.
 * On a block theme, the form also shows on a sold-out product's single-product page, in the add-to-cart block, once and never beside the classic form.
