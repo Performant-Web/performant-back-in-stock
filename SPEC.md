@@ -81,7 +81,7 @@ Public facts, from each plugin's wordpress.org listing and the WordPress.org plu
 | Auto-retry for stuck emails | v0.1: three tries over 24 hours, then the row is deleted and the failure is recorded | F5 |
 | Auto-delete old entries | v0.1: after 12 months, fixed | F5 |
 | reCAPTCHA or Turnstile | not doing (an outside service on the front end, STANDARDS N4); a hidden field, a per-hour cap and per-address caps instead | F3 |
-| Estimate stock arrival message | later | §7 |
+| Estimate stock arrival message | **v0.3** (decided 2026-12-30, §15 question 9) | F14 |
 | REST API | not doing: no route can ever list addresses | §7 |
 | Third-party inventory systems that write stock directly to the database | v0.1 to the extent WooCommerce's own stock-status hook fires; the "Send now" button covers the rest | F4, F6 |
 | Webhooks for subscription events | not doing: it sends data off the site (decided 2026-12-28, §15 question 5) | §7 |
@@ -98,7 +98,7 @@ Public facts, from each plugin's wordpress.org listing and the WordPress.org plu
 | Subscription products and bundles | **v0.2**: the form and the one message for any product type on a list the store controls (a filter); the list ships with WooCommerce's own types; other plugins' types are added after the first release only if they pass the test in §15 question 8 | F11 |
 | Fair sending (only as many subscribers as units restocked) | **v0.2**: a setting, off by default; the oldest signups first | F12 |
 | Stock status filter on the subscribers list, including "in stock but below the notification threshold" | **v0.2**: a filter on our products table (sold out, in stock with rows waiting, in stock with fewer units than rows); we have no "notification threshold" | F13 |
-| Estimate stock arrival message | not in v0.2: it stores new text per product and changes uninstall (Decisions for Mike in the PR) | §7 |
+| Estimate stock arrival message | **v0.3** (decided 2026-12-30, §15 question 9): one plain-text "Expected back" line per product and variation, shown only while sold out; uninstall deletes it unless Keep data (F14) | F14 |
 | Webhooks for subscription events | not in v0.2: it sends data off the site | §7 |
 | Quantity field support | not in v0.2: it adds a column to the table and migrates it | §7 |
 | Works with Elementor | not in v0.2: no fact about it in this file yet | §15 question 7 |
@@ -166,9 +166,12 @@ The plugin does the whole job for one store, and all of it is free: no account, 
 | **v0.2** Other product types (the list is a filter; WooCommerce's own types by default) | yes (F11) |
 | **v0.2** Fair sending by units in stock: a setting, off by default, oldest signups first | yes (F12) |
 | **v0.2** Filter the products table by stock state | yes (F13) |
-| **v0.2** Estimate arrival message, webhooks, quantity field, double opt-in | no: held for Mike's decision (PR description of the v0.2 spec) |
+| **v0.2** Webhooks, quantity field, double opt-in | no: held for Mike's decision (PR description of the v0.2 spec) |
+| **v0.3** Estimate arrival message: one "Expected back" line per product or variation, shown while sold out | yes (F14; decided 2026-12-30, §15 question 9) |
 
 Still **not doing**, unchanged: coupons, popups, form designs, product tables in the email, a list of addresses, a REST API, a shopper-side cancel link, a form for backorder products, CAPTCHA services. The v0.1 reason for fair sending ("needs a rule for who is first") is answered by F12: the oldest signup first.
+
+**Scope in v0.3.** Everything above stays. Added, marked **v0.3**: the estimate arrival message (F14). It is a line the owner writes, not a date the plugin works out; the back-in-stock message stays the one message of §6 rule 1 and nothing is sent differently.
 
 ## 8. User flows and acceptance criteria
 
@@ -278,10 +281,26 @@ v0.2 is done when every box below is ticked, and v0.1 still passes. No v0.2 flow
 - [ ] Given the view parameter is not one of the four, then "All" is used.
 - [ ] Given a user without `manage_woocommerce`, then the screen returns 403 as in F6.
 
+### v0.3 flows
+
+v0.3 is done when every box below is ticked, and v0.1 and v0.2 still pass. No v0.3 flow changes an earlier flow when the line is empty.
+
+**F14 Expected-back line. (v0.3)** Code: `Admin\Arrival` (new, §9), `Form\Renderer`.
+- [ ] Given a manager with `edit_product` opens a product, then the Inventory tab has one field "Expected back" (plain text, 80 characters at most), and each variation has the same field in its panel.
+- [ ] Given the field is empty, then nothing of the line is shown on the product page (the empty state).
+- [ ] Given the product or variation is sold out and the field is filled, then the line sits above our form, and inside the variation's message for a variation; the text is escaped on output.
+- [ ] Given the product or variation is in stock or on backorder, then the line is not shown.
+- [ ] Given the text has HTML or more than 80 characters, then it is stripped and cut to 80 characters before it is saved.
+- [ ] Given a user without `edit_product` posts the field, then the save is refused (403) and nothing is stored.
+- [ ] Given the line is shown, then the sold-out page's query count is unchanged (§10): the value is read from the product already loaded.
+- [ ] Given the plugin is uninstalled without "Keep data", then `_perfbis_arrival` is deleted from every product and variation (§14); with "Keep data" it stays.
+- [ ] Given any state of the line, then no date is worked out, no text is added by the plugin, and the back-in-stock message is unchanged (§6 rule 1).
+
 ## 9. Design
 
-- **Components** (13, one job each; CORE excluded): `Lifecycle` (activation, the table, migrations, uninstall), `Settings` (our settings and the sending switch), `Signups` (the table: insert, claim, release, delete, counts), `Form\Renderer` (the form on products and variations), `Form\Handler` (the POST to `admin-post.php`), `Form\Guard` (hidden field, signed field, limits), `StockWatcher` (stock-status listener), `Jobs` (`SendJob`, `ExpireJob` on CORE C5), `Mail\BackInStockEmail` (the `WC_Email` subclass and its templates), `Admin\Screen` (the screen and its table), `Status` (header, Site Health, diagnostics content), `Privacy` (exporter, eraser, privacy-policy text), `Cli`.
+- **Components** (13, one job each; CORE excluded; 15 with the v0.2 pair and 16 with the v0.3 one below): `Lifecycle` (activation, the table, migrations, uninstall), `Settings` (our settings and the sending switch), `Signups` (the table: insert, claim, release, delete, counts), `Form\Renderer` (the form on products and variations), `Form\Handler` (the POST to `admin-post.php`), `Form\Guard` (hidden field, signed field, limits), `StockWatcher` (stock-status listener), `Jobs` (`SendJob`, `ExpireJob` on CORE C5), `Mail\BackInStockEmail` (the `WC_Email` subclass and its templates), `Admin\Screen` (the screen and its table), `Status` (header, Site Health, diagnostics content), `Privacy` (exporter, eraser, privacy-policy text), `Cli`.
 - **Components added in v0.2** (2, **v0.2**, one job each; 15 in all): `Form\Grouped` (the forms for a grouped product's sold-out children; F10) and `FairShare` (how many waiting rows of a returned product become due, and which; F12). F11 and F13 use `Form\Renderer`, `Form\Handler` and `Admin\Products`.
+- **Component added in v0.3** (1, **v0.3**, one job; 16 in all): `Admin\Arrival` (the "Expected back" field on a product's Inventory tab and on each variation, its sanitising and its save; F14). `Form\Renderer` shows the line; nothing else changes.
 - **v0.2 data, hooks and map.** No new table, option or transient, and nothing new on uninstall: **v0.2** adds one key, `fair_sending` (on or off, default off), to `perfbis_settings` (still under the 800-byte autoload budget of §10). New filters: `perfbis_product_types`, `perfbis_group_form_limit`. No new action, no REST route. Map: `src/Form/Grouped.php` F10, guest and customer; `src/FairShare.php` F12 and F5, shop_manager; `src/Form/Renderer.php`, `src/Form/Handler.php` F11; `src/Admin/Products.php` F13, shop_manager and editor (403).
 - **CORE:** C1 (with WooCommerce requirement and the HPOS declaration), C2, C3, C5, C6, C8, C12, C13. C4 and C7 are not used.
 - **Data.**
@@ -297,10 +316,12 @@ v0.2 is done when every box below is ticked, and v0.1 still passes. No v0.2 flow
 | Signups | table `{prefix}perfbis_signups`; see below; cap 50,000 rows | empty | yes unless "Keep data" |
 | Hourly signup counter | transient `perfbis_hour` | none | yes (expires itself) |
 | Event log | CORE C6, 30 days, cap 1,000; counts and reasons only, never an address | empty | yes unless "Keep data" |
+| Expected-back line (v0.3, F14) | post meta `_perfbis_arrival` on each product and variation; read with the product already loaded | empty | yes unless "Keep data" |
 | Scheduled actions | Action Scheduler group `performant-back-in-stock`: `perfbis_send` (one-off, while rows are due) and `perfbis_expire` (daily, from activation to deactivation) | expire only | yes |
 
 Table `{prefix}perfbis_signups`: `id` BIGINT UNSIGNED auto-increment primary key; `product_id` BIGINT UNSIGNED (the variation's ID for a variation); `parent_id` BIGINT UNSIGNED (the product's ID; equal to `product_id` for a simple product); `email` VARCHAR(190); `email_key` CHAR(64) (HMAC-SHA256 of the lower-cased address with the site key, for the duplicate check and the per-address cap, so the indexes never hold an address); `state` VARCHAR(10) (`waiting`, `due`, `sending`); `tries` TINYINT UNSIGNED default 0; `consent_at` DATETIME (UTC); `consent_version` SMALLINT UNSIGNED (a counter that goes up when the owner changes the consent line; the earlier lines are kept in the option `perfbis_consent_history`, last 10, autoload off); `next_try_at` DATETIME null; `claimed_at` DATETIME null. Indexes: unique `(product_id, email_key)` (duplicate check, F3); `(state, next_try_at)` (the sender's one query); `(parent_id, state)` (the screen's counts and F4's update); `(email_key)` (the per-address cap, exporter, eraser); `(consent_at)` (expiry).
 
+- **v0.3 data, hooks and map.** No new table, option, transient, filter, action or REST route; one post meta key, `_perfbis_arrival` (80 characters at most, plain text, capability `edit_product` for the product). Map: `src/Admin/Arrival.php` F14, administrator and shop_manager (and any role with `edit_product`; 403 otherwise); `src/Form/Renderer.php` F14, guest and customer.
 - **Hooks and REST:** no REST route. `admin-post.php` actions `perfbis_signup` (logged-out and logged-in); the form carries a hidden field `perfbis_field` that must stay empty, and `perfbis_sig`, an HMAC of the product ID and the current day with the site key, so a form cannot be replayed on other products or after two days; the signature is checked, and an expired one shows the form again with "Please try again" (it is not a nonce because a cached page would hold a stale nonce). Filters: `perfbis_capability`, `perfbis_limits` (the four limits), `perfbis_batch_size`, `perfbis_show_form` (per product). Actions: `perfbis_signup_added`, `perfbis_message_sent` (neither receives the address).
 - **Admin UI:** one submenu, WooCommerce → Back in Stock, one screen with a settings form, the status header, the products table (empty, loading and error states) and the results list.
 - **Component → flows map.**
@@ -316,6 +337,7 @@ Table `{prefix}perfbis_signups`: `id` BIGINT UNSIGNED auto-increment primary key
 | `src/Jobs/*` | F4, F5 | shop_manager |
 | `src/Mail/BackInStockEmail.php` | F5 | customer |
 | `src/Admin/Screen.php`, `src/Admin/Products.php` (the products table's rows) | F6 | shop_manager, editor (403) |
+| `src/Admin/Arrival.php` (v0.3) | F14 | administrator, shop_manager (`edit_product`) |
 | `src/Status.php` | F6, F8 | administrator |
 | `src/Privacy.php` | F7 | administrator |
 | `src/Cli.php` | F5, F8 | administrator |
@@ -325,7 +347,7 @@ Table `{prefix}perfbis_signups`: `id` BIGINT UNSIGNED auto-increment primary key
 | Context | Budget | How measured |
 | --- | --- | --- |
 | Front-end page that is not a sold-out product (active vs inactive) | +0 queries, 0 bytes of our code (PR gate); time judged nightly | QUALITY.md §5 |
-| A sold-out product page | +0 queries of ours (settings are autoloaded); one form of markup; inline CSS 2 KB or less gzipped; no script of ours | a test on the page and the build's size check |
+| A sold-out product page | +0 queries of ours (settings are autoloaded; the v0.3 line is read from the product already loaded, F14); one form of markup; inline CSS 2 KB or less gzipped; no script of ours | a test on the page and the build's size check |
 | A signup (the request where the product does its job) | 6 queries of ours or fewer; no HTTP request; no email | a test on the POST, per-caller query count |
 | A stock change to `instock` | 2 queries of ours or fewer per product; no email | a test on the status-change request |
 | One send run | 20 messages or 20 seconds, whichever first; idle (nothing due), 1 query of ours and no write | job runner test with the lab |
@@ -402,7 +424,7 @@ Edge cases to test: an email with a plus sign, an internationalised address, a v
 - **Activate:** creates and verifies the table, sets `perfbis_db_version`, the default settings and the site key (only where missing), schedules `perfbis_expire`. Sending stays off on a first install. No notice, no redirect.
 - **Upgrade:** versioned, idempotent migrations on `perfbis_db_version` (CORE C12); v0.1 is the first version.
 - **Deactivate:** unschedules our actions and shows no form; rows stay and wait. On reactivation the expiry job removes rows older than 12 months.
-- **Uninstall:** deletes the table (so every address goes), every option and transient, the scheduled actions and the event log. With "Keep data" ticked the table, settings and the site key stay (with what reads the kept rows: the consent history, the schema version, the event log, the Keep data choice and the email's settings; provisional, #6) and the screen says so beside the box; the run state, the hourly transient and the scheduled actions go either way.
+- **Uninstall:** deletes the table (so every address goes), every option and transient, the scheduled actions, the event log and, from v0.3, the expected-back line `_perfbis_arrival` on every product and variation. With "Keep data" ticked the table, settings, the site key and the expected-back lines stay (with what reads the kept rows: the consent history, the schema version, the event log, the Keep data choice and the email's settings; provisional, #6) and the screen says so beside the box; the run state, the hourly transient and the scheduled actions go either way.
 - **Multisite:** as §11.
 
 ## 15. Open questions
@@ -416,6 +438,7 @@ Edge cases to test: an email with a plus sign, an internationalised address, a v
 6. **Translation ready (v0.2).** Every string already uses the text domain (AGENTS.md; STANDARDS), so no feature is written. Open: whether the competitor's row means more than that (for example right-to-left layout of the form). Not known from what this file holds.
 7. **Elementor (v0.2).** This file holds no fact about how Elementor templates show a product's stock line, so no feature is written. Open: test the form on an Elementor single-product template once it is installed in the dev stack, and write a flow only if it fails. Status (2026-12-30, #123): the test is written (`tests/e2e/conflict.spec.ts`, "Elementor and Hello Elementor", opt-in with `PERFBIS_CONFLICT=1`) against Elementor 4.4.5 and Hello Elementor; it skips where Hello Elementor cannot be installed from wordpress.org, as in the dev stack, so the result is not yet proven and needs a run with the theme installed.
 8. **Subscription and bundle product types (v0.2). Decided (2026-12-30, Mike, from the planner's recommendation in #124; the lead confirmed it item by item).** F11's default list stays WooCommerce's own types (simple and variation). After the first release (v0.1 shipped), test the two free subscription plugins and the two free bundle plugins with the most active installs on wordpress.org, on the day of the test, read from the WordPress.org plugin API in the opt-in conflict run (`tests/e2e/conflict.spec.ts`). Paid plugins we cannot install are left out and named as untested. A type passes when its product has a stock status of its own, a sold-out one shows our form, and setting it to in stock fires `woocommerce_product_set_stock_status` so its rows become due (F4). Types that pass are added to the default list in a patch, with the plugin and version written here. Types that fail stay off, and the readme FAQ names them with "Send now" (F6) as the way round. The test and any addition are banked work: built items go in v0.3, `priority:3` (factory#1218). Nothing is built from this answer until then.
+9. **Estimate arrival message (v0.3). Decided (2026-12-30; Mike, in the planning chat on #121: "I'm fine with the recommendations"; the lead confirmed them item by item).** The free plugin adds one plain-text "Expected back" line per product and per variation, 80 characters at most, shown only while the product or variation is sold out and filled in (F14). No date logic, no automatic text, no change to the message. Uninstall deletes the lines unless "Keep data" is ticked (§14). Who can set it: whoever can edit the product (`edit_product`). The alternative, deciding from support threads after release, was not taken. Banked work: built in v0.3 at `priority:3` (factory#1218); the planner files the build issues from this section once this SPEC change merges.
 
 ## 16. Sources
 
