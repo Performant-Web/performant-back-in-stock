@@ -26,6 +26,19 @@ export function useBlockTheme(): string {
 	return `${ theme } ${ comingSoon }`;
 }
 
+/** The active theme and store mode, in the form restoreTheme() takes back. */
+export function currentTheme(): string {
+	const theme = testsCli( 'wp option get stylesheet' ).trim();
+	const comingSoon = testsCli( 'wp option get woocommerce_coming_soon 2>/dev/null || true' ).trim();
+	return `${ theme } ${ comingSoon }`;
+}
+
+/** Activate an installed theme by slug and open the store to guests. */
+export function useTheme( slug: string ): void {
+	testsCli( `wp theme activate ${ slug }` );
+	testsCli( 'wp option update woocommerce_coming_soon no' );
+}
+
 /** Put the previous theme and store mode back and remove the lab theme. */
 export function restoreTheme( previous: string ): void {
 	const [ theme, comingSoon ] = previous.split( ' ' );
