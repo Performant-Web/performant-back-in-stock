@@ -286,15 +286,15 @@ v0.2 is done when every box below is ticked, and v0.1 still passes. No v0.2 flow
 v0.3 is done when every box below is ticked, and v0.1 and v0.2 still pass. No v0.3 flow changes an earlier flow when the line is empty.
 
 **F14 Expected-back line. (v0.3)** Code: `Admin\Arrival` (new, §9), `Form\Renderer`.
-- [ ] Given a manager with `edit_product` opens a product, then the Inventory tab has one field "Expected back" (plain text, 80 characters at most), and each variation has the same field in its panel.
-- [ ] Given the field is empty, then nothing of the line is shown on the product page (the empty state).
-- [ ] Given the product or variation is sold out and the field is filled, then the line sits above our form, and inside the variation's message for a variation; the text is escaped on output.
-- [ ] Given the product or variation is in stock or on backorder, then the line is not shown.
-- [ ] Given the text has HTML or more than 80 characters, then it is stripped and cut to 80 characters before it is saved.
-- [ ] Given a user without `edit_product` posts the field, then the save is refused (403) and nothing is stored.
-- [ ] Given the line is shown, then the sold-out page's query count is unchanged (§10): the value is read from the product already loaded.
-- [ ] Given the plugin is uninstalled without "Keep data", then `_perfbis_arrival` is deleted from every product and variation (§14); with "Keep data" it stays.
-- [ ] Given any state of the line, then no date is worked out, no text is added by the plugin, and the back-in-stock message is unchanged (§6 rule 1).
+- [x] Given a manager with `edit_product` opens a product, then the Inventory tab has one field "Expected back" (plain text, 80 characters at most), and each variation has the same field in its panel.
+- [x] Given the field is empty, then nothing of the line is shown on the product page (the empty state).
+- [x] Given the product or variation is sold out and the field is filled, then the line sits above our form, and inside the variation's message for a variation; the text is escaped on output.
+- [x] Given the product or variation is in stock or on backorder, then the line is not shown.
+- [x] Given the text has HTML or more than 80 characters, then it is stripped and cut to 80 characters before it is saved.
+- [x] Given a user without `edit_product` posts the field, then the save is refused (403) and nothing is stored.
+- [x] Given the line is shown, then the sold-out page's query count is unchanged (§10): the value is read from the product already loaded.
+- [x] Given the plugin is uninstalled without "Keep data", then `_perfbis_arrival` is deleted from every product and variation (§14); with "Keep data" it stays.
+- [x] Given any state of the line, then no date is worked out, no text is added by the plugin, and the back-in-stock message is unchanged (§6 rule 1).
 
 ## 9. Design
 
