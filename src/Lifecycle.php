@@ -195,6 +195,9 @@ KEY consent_at (consent_at)
 			return;
 		}
 
+		// The expected-back line of every product and variation (SPEC F14). The key is a literal, as
+		// uninstall.php loads only this file: keep it equal to Admin\Arrival::META (#130).
+		delete_post_meta_by_key( '_perfbis_arrival' );
 		$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', self::table_name() ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.SchemaChange -- uninstall drops our own table.
 		foreach ( self::OPTIONS as $option ) {
 			delete_option( $option );

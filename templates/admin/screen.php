@@ -63,7 +63,7 @@ defined( 'ABSPATH' ) || exit;
 				<td>
 					<label for="perfbis-keep-data">
 						<input type="checkbox" id="perfbis-keep-data" name="keep_data" value="1" <?php checked( $keep ); ?>>
-						<?php esc_html_e( 'Keep waiting requests and settings when the plugin is deleted', 'performant-back-in-stock' ); ?>
+						<?php esc_html_e( 'Keep waiting requests, settings and expected-back lines when the plugin is deleted', 'performant-back-in-stock' ); ?>
 					</label>
 					<?php if ( $keep ) : ?>
 						<p class="description"><?php esc_html_e( 'Data is kept when the plugin is deleted.', 'performant-back-in-stock' ); ?></p>
