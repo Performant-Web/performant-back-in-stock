@@ -8,6 +8,6 @@
 
 **v0.2 build order:** Milestone 5: `Form\Renderer` and `Form\Handler` for other product types (F11), because F10 uses the same list. Milestone 6: `Form\Grouped` (F10). Milestone 7: `FairShare`, the `fair_sending` setting and the change to `StockWatcher` (F12). Milestone 8: the views in `Admin\Products` and `Admin\Screen` (F13), after F12 so "fewer units than rows" has its meaning.
 
-**Held for Mike's decision, not scheduled:** estimate arrival message, webhooks, quantity field, double opt-in (see the PR that added v0.2). Open questions 6 to 8 in SPEC §15.
+**Held for Mike's decision, not scheduled:** estimate arrival message, webhooks, quantity field, double opt-in (see the PR that added v0.2). Open questions 6 and 7 in SPEC §15.
 
 **Next:** feedback from the first users, then the Pro candidates in SPEC §7 (in the Pro repo, once v0.1 ships).
