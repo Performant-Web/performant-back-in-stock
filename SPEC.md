@@ -95,7 +95,7 @@ Public facts, from each plugin's wordpress.org listing and the WordPress.org plu
 | Their free version | Ours (v0.2 / not in v0.2) | Where |
 | --- | --- | --- |
 | Grouped products | **v0.2**: one form for each sold-out child, under the group's table | F10 |
-| Subscription products and bundles | **v0.2**: the form and the one message for any product type on a list the store controls (a filter); which other plugins' types ship in the list is §15 question 8 | F11 |
+| Subscription products and bundles | **v0.2**: the form and the one message for any product type on a list the store controls (a filter); the list ships with WooCommerce's own types; other plugins' types are added after the first release only if they pass the test in §15 question 8 | F11 |
 | Fair sending (only as many subscribers as units restocked) | **v0.2**: a setting, off by default; the oldest signups first | F12 |
 | Stock status filter on the subscribers list, including "in stock but below the notification threshold" | **v0.2**: a filter on our products table (sold out, in stock with rows waiting, in stock with fewer units than rows); we have no "notification threshold" | F13 |
 | Estimate stock arrival message | not in v0.2: it stores new text per product and changes uninstall (Decisions for Mike in the PR) | §7 |
@@ -254,7 +254,7 @@ v0.2 is done when every box below is ticked, and v0.1 still passes. No v0.2 flow
 - [ ] Given a signed field that is stale or missing, then the error state of F3 applies ("Please try again").
 
 **F11 Other product types. (v0.2)** Code: `Form\Renderer`, `Form\Handler`.
-- [ ] Given a product whose type is on the list `perfbis_product_types` (default: the types WooCommerce itself registers that have a stock status of their own: simple and variation), when it is sold out, then F1 and F3 apply to it as to a simple product.
+- [ ] Given a product whose type is on the list `perfbis_product_types` (default: the types WooCommerce itself registers that have a stock status of their own: simple and variation; §15 question 8 says which other plugins' types are added later and how they are tested), when it is sold out, then F1 and F3 apply to it as to a simple product.
 - [ ] Given a type that is not on the list, then nothing of ours is on its page and the handler answers "This product is not sold out." (the error state).
 - [ ] Given a store adds a type to the list, then the product's return is noticed through the same WooCommerce stock-status hooks as F4; a type that does not fire them is covered by "Send now" (F6).
 - [ ] Given a type's own plugin is deactivated, then rows of that type stay waiting until they expire; nothing is sent for a product that cannot be loaded (the product-deleted edge case).
@@ -415,7 +415,7 @@ Edge cases to test: an email with a plus sign, an internationalised address, a v
 
 6. **Translation ready (v0.2).** Every string already uses the text domain (AGENTS.md; STANDARDS), so no feature is written. Open: whether the competitor's row means more than that (for example right-to-left layout of the form). Not known from what this file holds.
 7. **Elementor (v0.2).** This file holds no fact about how Elementor templates show a product's stock line, so no feature is written. Open: test the form on an Elementor single-product template once it is installed in the dev stack, and write a flow only if it fails. Status (2026-12-30, #123): the test is written (`tests/e2e/conflict.spec.ts`, "Elementor and Hello Elementor", opt-in with `PERFBIS_CONFLICT=1`) against Elementor 4.4.5 and Hello Elementor; it skips where Hello Elementor cannot be installed from wordpress.org, as in the dev stack, so the result is not yet proven and needs a run with the theme installed.
-8. **Subscription and bundle product types (v0.2).** F11 gives a list and a filter but names no other plugin's types, because this file has no fact about them. Open: which types of the common subscription and bundle plugins have a stock status of their own and fire WooCommerce's stock-status hooks; test each in the dev stack, then add the ones that pass to the default list in a patch.
+8. **Subscription and bundle product types (v0.2). Decided (2026-12-30, Mike, from the planner's recommendation in #124; the lead confirmed it item by item).** F11's default list stays WooCommerce's own types (simple and variation). After the first release (v0.1 shipped), test the two free subscription plugins and the two free bundle plugins with the most active installs on wordpress.org, on the day of the test, read from the WordPress.org plugin API in the opt-in conflict run (`tests/e2e/conflict.spec.ts`). Paid plugins we cannot install are left out and named as untested. A type passes when its product has a stock status of its own, a sold-out one shows our form, and setting it to in stock fires `woocommerce_product_set_stock_status` so its rows become due (F4). Types that pass are added to the default list in a patch, with the plugin and version written here. Types that fail stay off, and the readme FAQ names them with "Send now" (F6) as the way round. The test and any addition are banked work: built items go in v0.3, `priority:3` (factory#1218). Nothing is built from this answer until then.
 
 ## 16. Sources
 
