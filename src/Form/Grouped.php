@@ -81,6 +81,7 @@ final class Grouped {
 		<form class="perfbis-form" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 			<fieldset>
 				<legend><?php echo esc_html( $child->get_name() ); ?></legend>
+				<?php echo Renderer::arrival( $child ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped where built. ?>
 				<input type="hidden" name="action" value="<?php echo esc_attr( Handler::ACTION ); ?>">
 				<input type="hidden" name="perfbis_product" value="<?php echo esc_attr( (string) $id ); ?>">
 				<input type="hidden" name="perfbis_sig" value="<?php echo esc_attr( Guard::signature( $id ) ); ?>">

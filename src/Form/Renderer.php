@@ -7,6 +7,7 @@
 
 namespace Performant\BackInStock\Form;
 
+use Performant\BackInStock\Admin\Arrival;
 use Performant\BackInStock\Settings;
 use WC_Customer;
 use WC_Product;
@@ -126,11 +127,16 @@ final class Renderer {
 		$listed   = ! $product->is_type( 'variation' ) && in_array( $product->get_type(), Guard::types(), true );
 		$offered  = $listed ? Guard::offerable( $product->get_id() ) : null;
 		$has_form = null !== $offered;
-		if ( ! $has_form && '' === $message ) {
+		$line     = self::arrival( $product );
+		if ( ! $has_form && '' === $message && '' === $line ) {
 			self::$drawn = false;
 			return;
 		}
 
+		echo $line; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped where built.
+		if ( ! $has_form && '' === $message ) {
+			return;
+		}
 		self::css();
 		if ( ! $has_form ) {
 			self::message( $message );
@@ -153,8 +159,13 @@ final class Renderer {
 		if ( ! is_array( $data ) || ! $variation instanceof WC_Product_Variation ) {
 			return $data;
 		}
+		$html    = is_string( $data['availability_html'] ?? null ) ? $data['availability_html'] : '';
+		$line    = self::arrival( $variation ); // @phpstan-ignore argument.type (WooCommerce has no stubs here.)
 		$offered = Guard::offerable( $variation->get_id() );
 		if ( null === $offered ) {
+			if ( '' !== $line ) {
+				$data['availability_html'] = $html . $line;
+			}
 			return $data;
 		}
 		$ajax = wp_doing_ajax();
@@ -163,10 +174,23 @@ final class Renderer {
 		}
 		// Loaded by AJAX, the page never prints the CSS, so the markup brings its own.
 		$style = $ajax ? '<style id="perfbis-css">' . self::CSS . '</style>' : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- a constant of ours.
-		$html  = is_string( $data['availability_html'] ?? null ) ? $data['availability_html'] : '';
 
-		$data['availability_html'] = $html . $style . self::form_html( $offered->get_id(), '', true );
+		$data['availability_html'] = $html . $line . $style . self::form_html( $offered->get_id(), '', true );
 		return $data;
+	}
+
+	/**
+	 * The owner's "Expected back" line for a sold-out product of a listed type, or '' (SPEC F14).
+	 * Read from the product already loaded: no query.
+	 *
+	 * @param WC_Product $product Product or variation.
+	 */
+	public static function arrival( WC_Product $product ): string {
+		if ( 'outofstock' !== $product->get_stock_status() || ! in_array( $product->get_type(), Guard::types(), true ) ) {
+			return '';
+		}
+		$value = $product->get_meta( Arrival::META );
+		return is_string( $value ) && '' !== $value ? '<p class="perfbis-arrival">' . esc_html( $value ) . '</p>' : '';
 	}
 
 	/**
@@ -268,7 +292,7 @@ final class Renderer {
 	}
 
 	/**
-	 * Forget that the CSS was printed: for a new page in the same process (tests).
+	 * Forget what this page printed: for a new page in the same process (tests).
 	 */
 	public static function reset(): void {
 		self::$css_printed    = false;
