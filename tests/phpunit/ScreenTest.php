@@ -151,6 +151,13 @@ class ScreenTest extends LifecycleTestCase {
 		$this->assertStringContainsString( 'Data is kept when the plugin is deleted.', $html );
 	}
 
+	public function test_the_keep_data_label_names_the_expected_back_lines() {
+		$this->admin();
+		ob_start();
+		Screen::render();
+		$this->assertStringContainsString( 'Keep waiting requests, settings and expected-back lines when the plugin is deleted', ob_get_clean() );
+	}
+
 	public function test_the_kept_line_is_absent_without_keep_data() {
 		$this->admin();
 		ob_start();
