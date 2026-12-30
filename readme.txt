@@ -50,6 +50,7 @@ The plugin makes no requests to outside services and sends no data off the site.
 * The products table can be filtered by stock state.
 * "Send now" and a restock send at once, even when a retry after a failed send is pending later.
 * The release zip leaves out the `_factory` checkout and the `.claude` folder.
+* The hidden spam field is hidden by clipping, not by a far-left offset, so right-to-left pages get no horizontal scrollbar.
 
 = 0.1.0 =
 * In development.

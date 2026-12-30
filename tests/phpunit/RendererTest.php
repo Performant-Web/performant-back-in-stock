@@ -182,6 +182,21 @@ class RendererTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * On a right-to-left page the scrollable area runs to the left, so a hidden field
+	 * pushed far left can widen the page. The field is hidden by clipping, with no side offset.
+	 */
+	public function test_hidden_field_css_has_no_side_offset() {
+		$this->assertMatchesRegularExpression( '/\.perfbis-hp\{([^}]*)\}/', Renderer::CSS );
+		preg_match( '/\.perfbis-hp\{([^}]*)\}/', Renderer::CSS, $rule );
+		$body = $rule[1];
+		preg_match_all( '/(?:^|;)\s*(left|right|margin-left|margin-right)\s*:\s*([^;]+)/', $body, $sides, PREG_SET_ORDER );
+		foreach ( $sides as $side ) {
+			$this->assertMatchesRegularExpression( '/^0(px)?(\s*!important)?$/', trim( $side[2] ), $side[1] . ' must not be offset' );
+		}
+		$this->assertStringContainsString( 'clip', $body );
+	}
+
+	/**
 	 * A published variable product with one variation per stock status given.
 	 *
 	 * @param string[] $statuses Stock statuses.
