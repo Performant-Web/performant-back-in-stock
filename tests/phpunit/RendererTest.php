@@ -7,6 +7,7 @@
 
 namespace Performant\BackInStock\Tests;
 
+use Performant\BackInStock\Admin\Arrival;
 use Performant\BackInStock\Form\Guard;
 use Performant\BackInStock\Form\Handler;
 use Performant\BackInStock\Form\Renderer;
@@ -397,5 +398,86 @@ class RendererTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'perfbis', $html );
 		$this->assertSame( $unlisted, $wpdb->num_queries - $before, 'No query of ours.' );
 		remove_filter( 'perfbis_product_types', $add );
+	}
+
+	private function with_line( WC_Product_Simple $product, string $text ): WC_Product_Simple {
+		$product->update_meta_data( Arrival::META, $text );
+		$product->save();
+		return $product;
+	}
+
+	public function test_arrival_line_before_the_form_once() {
+		$product = $this->with_line( $this->simple(), 'Mid-March' );
+		$html    = $this->summary( $product );
+		$this->assertSame( 1, substr_count( $html, '<p class="perfbis-arrival">Mid-March</p>' ) );
+		$this->assertLessThan( strpos( $html, 'class="perfbis-form"' ), strpos( $html, 'perfbis-arrival' ) );
+
+		Renderer::reset();
+		$html = $this->block( $product );
+		ob_start();
+		do_action( 'woocommerce_single_product_summary' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- WooCommerce's hook.
+		$html .= ob_get_clean();
+		$this->assertSame( 1, substr_count( $html, 'perfbis-arrival' ) );
+	}
+
+	public function test_arrival_line_is_escaped() {
+		$html = $this->summary( $this->with_line( $this->simple(), '<script>x</script>' ) );
+		$this->assertStringContainsString( '&lt;script&gt;', $html );
+		$this->assertStringNotContainsString( '<script>x', $html );
+	}
+
+	public function test_arrival_line_only_when_sold_out_and_filled() {
+		$this->assertStringNotContainsString( 'perfbis-arrival', $this->summary( $this->simple() ) );
+		foreach ( array( 'instock', 'onbackorder' ) as $stock ) {
+			$this->assertStringNotContainsString( 'perfbis-arrival', $this->summary( $this->with_line( $this->simple( $stock ), 'Soon' ) ) );
+		}
+	}
+
+	public function test_arrival_line_shows_with_sending_off() {
+		update_option( Settings::OPTION, array( 'sending' => false ) );
+		$html = $this->summary( $this->with_line( $this->simple(), 'Soon' ) );
+		$this->assertSame( 1, substr_count( $html, 'perfbis-arrival' ) );
+		$this->assertStringNotContainsString( 'perfbis-form', $html );
+	}
+
+	public function test_arrival_line_in_variation_message() {
+		$made = $this->variable(
+			array(
+				'a' => 'outofstock',
+				'b' => 'instock',
+			)
+		);
+		foreach ( $made[1] as $id ) {
+			update_post_meta( $id, Arrival::META, 'June' );
+		}
+		$html = $this->variation_data( $made[1][0], $made[0] )['availability_html'];
+		$line = strpos( $html, '<p class="perfbis-arrival">June</p>' );
+		$this->assertGreaterThan( strpos( $html, '<p>x</p>' ), $line );
+		$this->assertLessThan( strpos( $html, 'class="perfbis-form"' ), $line );
+		$this->assertSame( array( 'availability_html' => '<p>x</p>' ), $this->variation_data( $made[1][1], $made[0] ) );
+	}
+
+	public function test_arrival_line_adds_no_query() {
+		$plain = $this->simple();
+		$line  = $this->with_line( $this->simple(), 'Soon' );
+		$this->summary( $plain );
+		$this->summary( $line );
+		$count = function ( $product ): int {
+			$ours = 0;
+			$cb   = function ( $sql ) use ( &$ours ) {
+				foreach ( debug_backtrace( DEBUG_BACKTRACE_IGNORE_ARGS ) as $frame ) { // phpcs:ignore WordPress.PHP.DevelopmentFunctions
+					if ( isset( $frame['file'] ) && false !== strpos( $frame['file'], '/src/' ) && false === strpos( $frame['file'], '/tests/' ) && false !== strpos( $frame['file'], 'performant-back-in-stock' ) ) {
+						++$ours;
+						break;
+					}
+				}
+				return $sql;
+			};
+			add_filter( 'query', $cb );
+			$this->summary( $product );
+			remove_filter( 'query', $cb );
+			return $ours;
+		};
+		$this->assertSame( $count( $plain ), $count( $line ) );
 	}
 }

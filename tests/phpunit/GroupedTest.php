@@ -7,6 +7,7 @@
 
 namespace Performant\BackInStock\Tests;
 
+use Performant\BackInStock\Admin\Arrival;
 use Performant\BackInStock\Form\Grouped;
 use Performant\BackInStock\Form\Guard;
 use Performant\BackInStock\Form\Renderer;
@@ -146,5 +147,15 @@ class GroupedTest extends WP_UnitTestCase {
 		update_option( Settings::OPTION, array( 'sending' => false ) );
 		$html = $this->summary( $out );
 		$this->assertStringNotContainsString( 'perfbis', $html );
+	}
+
+	public function test_arrival_line_inside_the_child_fieldset() {
+		$a = $this->child( 'Child A' );
+		$b = $this->child( 'Child B' );
+		update_post_meta( $a, Arrival::META, 'Mid-March' );
+		$html = $this->summary( $this->group( array( $a, $b ) ) );
+		$html = substr( $html, (int) strpos( $html, 'id="perfbis-form"' ) );
+		$this->assertSame( 1, substr_count( $html, 'perfbis-arrival' ) );
+		$this->assertMatchesRegularExpression( '#<legend>Child A</legend>\s*<p class="perfbis-arrival">Mid-March</p>#', $html );
 	}
 }
