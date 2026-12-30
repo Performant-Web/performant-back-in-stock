@@ -1,4 +1,5 @@
 === Performant Back in Stock ===
+Contributors: performantweb
 Tags: back in stock, stock notification, out of stock, waitlist, woocommerce
 Requires at least: 6.8
 Tested up to: 7.2
