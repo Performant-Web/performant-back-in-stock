@@ -8,6 +8,8 @@
 
 **v0.2 build order:** Milestone 5: `Form\Renderer` and `Form\Handler` for other product types (F11), because F10 uses the same list. Milestone 6: `Form\Grouped` (F10). Milestone 7: `FairShare`, the `fair_sending` setting and the change to `StockWatcher` (F12). Milestone 8: the views in `Admin\Products` and `Admin\Screen` (F13), after F12 so "fewer units than rows" has its meaning.
 
-**Held for Mike's decision, not scheduled:** estimate arrival message, webhooks, quantity field, double opt-in (see the PR that added v0.2). Open questions 6 and 7 in SPEC §15.
+**Then: v0.3** (banked, `priority:3`, factory#1218): the estimate arrival message, one "Expected back" line per product and variation shown while sold out (F14; SPEC §7, §8, §9, §14, §15 question 9). Built after v0.2; the planner files its issues from SPEC.
+
+**Held for Mike's decision, not scheduled:** webhooks, quantity field, double opt-in (see the PR that added v0.2). Open questions 6 and 7 in SPEC §15.
 
 **Next:** feedback from the first users, then the Pro candidates in SPEC §7 (in the Pro repo, once v0.1 ships).
