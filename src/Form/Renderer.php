@@ -26,7 +26,7 @@ final class Renderer {
 		. '.perfbis-consent{font-size:.875em;margin:.5em 0}'
 		. '.perfbis-message{margin:1em 0;font-weight:600}'
 		. '.perfbis-grouped fieldset{border:0;margin:0;padding:0}'
-		. '.perfbis-hp{position:absolute!important;left:-9999px;width:1px;height:1px;overflow:hidden}';
+		. '.perfbis-hp{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);clip-path:inset(50%);white-space:nowrap;margin:-1px;padding:0;border:0}';
 
 	/**
 	 * Whether the inline CSS was printed on this page.
