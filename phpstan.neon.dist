@@ -26,9 +26,11 @@ parameters:
 				- src/Mail/BackInStockEmail.php
 				- src/Jobs/SendJob.php
 				- src/Admin/Products.php
+				- src/Admin/Arrival.php
 		-
 			identifier: function.notFound
 			paths:
 				- src/Jobs/SendJob.php
 				- src/Admin/Products.php
 				- src/Admin/Screen.php
+				- src/Admin/Arrival.php
