@@ -28,7 +28,10 @@ final class Arrival {
 	 */
 	public static function register(): void {
 		add_action( 'woocommerce_product_options_stock_status', array( self::class, 'render_product' ) );
-		add_action( 'woocommerce_variation_options_inventory', array( self::class, 'render_variation' ), 10, 3 );
+		// Pricing, not inventory: WooCommerce wraps the inventory hook in show_if_variation_manage_stock, so a
+		// variation sold out by stock status alone would get no line. Pricing sits outside that wrapper
+		// (html-variation-admin.php, WooCommerce 11.4.2) and passes the same ( $loop, $data, $variation ).
+		add_action( 'woocommerce_variation_options_pricing', array( self::class, 'render_variation' ), 10, 3 );
 		add_action( 'woocommerce_admin_process_product_object', array( self::class, 'save_product' ) );
 		add_action( 'woocommerce_admin_process_variation_object', array( self::class, 'save_variation' ), 10, 2 );
 	}

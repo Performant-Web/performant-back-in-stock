@@ -1,6 +1,6 @@
 import { test, expect, type Admin } from '@wordpress/e2e-test-utils-playwright';
 import type { Browser, Page } from '@playwright/test';
-import { deleteProduct, restoreTheme, sending, setStock, soldOutProduct, useBlockTheme, useLabTheme, variableProduct } from './utils/lab';
+import { deleteProduct, manageStock, restoreTheme, sending, setStock, soldOutProduct, useBlockTheme, useLabTheme, variableProduct } from './utils/lab';
 
 // SPEC F14, §12 arrival.spec: the "Expected back" line, written by a shop manager and shown to a shopper
 // only while the product or variation is sold out. Edge cases (escaping, length, capability, query count)
@@ -83,8 +83,7 @@ test.describe( 'Expected back line', () => {
 			has: page.locator( `input[name^="variable_post_id"][value="${ small }"]` ),
 		} );
 		await panel.locator( 'h3' ).first().click();
-		// WooCommerce shows the variation's inventory fields, our field among them, only when it manages stock.
-		await panel.getByRole( 'checkbox', { name: 'Manage stock?' } ).check();
+		// Sold out by stock status alone, with "Manage stock?" left unticked: the field must still be editable.
 		await panel.locator( 'input[name^="perfbis_arrival"]' ).fill( VARIATION_LINE );
 		const saved = page.waitForResponse( ( r ) => r.url().includes( 'admin-ajax.php' ) && ( r.request().postData() ?? '' ).includes( 'save_variations' ) );
 		await page.locator( 'button.save-variation-changes' ).click();
@@ -125,6 +124,20 @@ test.describe( 'Expected back line', () => {
 		// Still sold out, so our form shows; its presence proves the page rendered before the absence check.
 		await expect( shop.locator( '.perfbis-form' ).getByLabel( 'Email address' ) ).toBeVisible();
 		await expect( shop.getByText( LINE ) ).toHaveCount( 0 );
+		await context.close();
+	} );
+
+	test( 'a simple product that manages stock at 0 gets the field and shows the line', async ( { page, admin, browser } ) => {
+		manageStock( simple.id, 0 );
+		await openInventory( page, admin, simple.id );
+		// Stock management on hides the stock-status row, but not the Expected back line.
+		await expect( page.locator( '#perfbis_arrival' ) ).toBeVisible();
+		await page.locator( '#perfbis_arrival' ).fill( LINE );
+		await updateProduct( page );
+
+		const { context, page: shop } = await shopper( browser );
+		await shop.goto( simple.link );
+		await expect( shop.getByText( LINE ) ).toHaveCount( 1 );
 		await context.close();
 	} );
 } );

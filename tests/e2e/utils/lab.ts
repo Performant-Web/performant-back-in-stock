@@ -142,6 +142,11 @@ export function setStock( id: number, status: 'instock' | 'outofstock' ): void {
 	testsCli( `wp eval '$p = wc_get_product( ${ Number( id ) } ); $p->set_stock_status( "${ status }" ); $p->save();'` );
 }
 
+/** Turn on stock management at a quantity, as a shop manager does with "Manage stock?" ticked. */
+export function manageStock( id: number, quantity: number ): void {
+	testsCli( `wp eval '$p = wc_get_product( ${ Number( id ) } ); $p->set_manage_stock( true ); $p->set_stock_quantity( ${ Number( quantity ) } ); $p->save();'` );
+}
+
 /** A published grouped product with one simple child for each stock status given; returns its permalink and the children's IDs. */
 export function groupedProduct( name: string, statuses: ( 'instock' | 'outofstock' )[] ): { id: number; link: string; children: number[] } {
 	const safe = name.replace( /[^A-Za-z0-9 ]/g, '' );
