@@ -151,6 +151,22 @@ class ArrivalTest extends WP_UnitTestCase {
 		$this->assertSame( $before, $wpdb->num_queries );
 	}
 
+	/**
+	 * WooCommerce hides woocommerce_variation_options_inventory unless the variation manages stock (the
+	 * show_if_variation_manage_stock wrapper), so the field must hang on the pricing hook, which sits outside it.
+	 */
+	public function test_variation_field_is_hooked_outside_the_stock_wrapper() {
+		Arrival::register();
+		$callback = array( Arrival::class, 'render_variation' );
+		$this->assertNotFalse( has_action( 'woocommerce_variation_options_pricing', $callback ) );
+		$this->assertFalse( has_action( 'woocommerce_variation_options_inventory', $callback ) );
+		remove_action( 'woocommerce_variation_options_pricing', $callback, 10 );
+		remove_action( 'woocommerce_product_options_stock_status', array( Arrival::class, 'render_product' ), 10 );
+		remove_action( 'woocommerce_variation_options_inventory', $callback, 10 );
+		remove_action( 'woocommerce_admin_process_product_object', array( Arrival::class, 'save_product' ), 10 );
+		remove_action( 'woocommerce_admin_process_variation_object', array( Arrival::class, 'save_variation' ), 10 );
+	}
+
 	public function test_front_end_does_not_load_the_class() {
 		$this->assertFalse( is_admin() );
 		// Plugin::boot() ran with is_admin() false, so nothing registered the admin hooks.
