@@ -68,6 +68,8 @@ test.describe( 'Expected back line', () => {
 
 		setStock( simple.id, 'instock' );
 		await shop.reload();
+		// In stock there is no form, so the page's heading proves it has rendered before the absence check.
+		await expect( shop.getByRole( 'heading', { level: 1 } ) ).toBeVisible();
 		await expect( shop.getByText( LINE ) ).toHaveCount( 0 );
 		await context.close();
 	} );
@@ -94,18 +96,23 @@ test.describe( 'Expected back line', () => {
 		await expect( shop.getByText( VARIATION_LINE ) ).toHaveCount( 1 );
 
 		await shop.locator( 'select#size' ).selectOption( 'large' );
+		// Positive state first: the script has accepted the in-stock variation (its add-to-cart button shows), so the hidden check is not vacuous.
+		await expect( shop.locator( '.single_add_to_cart_button' ) ).toBeVisible();
 		await expect( shop.getByText( VARIATION_LINE ) ).toBeHidden();
 		await context.close();
 	} );
 
 	test( 'the single-product block template shows the line once on a sold-out product', async ( { browser } ) => {
 		useBlockTheme();
-		setStock( simple.id, 'outofstock' );
-		const { context, page: shop } = await shopper( browser );
-		await shop.goto( simple.link );
-		await expect( shop.getByText( LINE ) ).toHaveCount( 1 );
-		await context.close();
-		useLabTheme();
+		try {
+			setStock( simple.id, 'outofstock' );
+			const { context, page: shop } = await shopper( browser );
+			await shop.goto( simple.link );
+			await expect( shop.getByText( LINE ) ).toHaveCount( 1 );
+			await context.close();
+		} finally {
+			useLabTheme();
+		}
 	} );
 
 	test( 'an empty field removes the line from the page', async ( { page, admin, browser } ) => {
@@ -115,6 +122,8 @@ test.describe( 'Expected back line', () => {
 
 		const { context, page: shop } = await shopper( browser );
 		await shop.goto( simple.link );
+		// Still sold out, so our form shows; its presence proves the page rendered before the absence check.
+		await expect( shop.locator( '.perfbis-form' ).getByLabel( 'Email address' ) ).toBeVisible();
 		await expect( shop.getByText( LINE ) ).toHaveCount( 0 );
 		await context.close();
 	} );
