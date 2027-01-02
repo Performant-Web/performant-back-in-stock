@@ -30,8 +30,7 @@ class BackInStockEmailTest extends WP_UnitTestCase {
 		}
 		// A fresh mailer each test: WC_Emails adds its header and footer hooks in its constructor, and the
 		// test case removes them after each test. This also loads WC_Email.
-		$instance = new \ReflectionProperty( \WC_Emails::class, 'instance' );
-		$instance->setAccessible( true );
+		$instance = perfbis_accessible( new \ReflectionProperty( \WC_Emails::class, 'instance' ) );
 		$instance->setValue( null, null );
 		WC()->mailer();
 		delete_option( self::SETTINGS );
